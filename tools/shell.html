@@ -48,6 +48,9 @@ button:disabled{opacity:.6;cursor:progress}
 (function(){
   var SALT="__SALT__",IV="__IV__",ITER=__ITER__,KEY="hrmplan.key",DAY=864e5;
   if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+  // เปิดเป็นหน้าต่างโปรแกรม → ขยายเต็มจอ (ในแท็บเบราว์เซอร์ปกติคำสั่งนี้ไม่มีผล)
+  function fill(){try{if(window.outerWidth<screen.availWidth-8||window.outerHeight<screen.availHeight-8){window.moveTo(screen.availLeft||0,screen.availTop||0);window.resizeTo(screen.availWidth,screen.availHeight);}}catch(e){}}
+  fill();setTimeout(fill,250);
   // ปุ่มติดตั้งเป็นโปรแกรม (Edge/Chrome สร้างไอคอนบน Desktop/Start/Taskbar ให้)
   var inst=document.getElementById("inst"),deferred=null;
   var standalone=matchMedia("(display-mode: standalone)").matches;
