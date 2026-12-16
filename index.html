@@ -2558,6 +2558,8 @@ body.noanim #coverView.on{animation:none}
 .cvPull{height:36px;padding:0 12px;border:1.5px solid #222326;border-radius:10px;background:#fff;font:inherit;font-weight:700;box-shadow:0 2px 0 #222326;cursor:pointer}
 .cvPull:active{transform:translateY(2px);box-shadow:none}
 body.noanim .rgCard{animation:none}
+#roleGate .rgLink{all:unset;cursor:pointer;color:#0b6e5e;font-weight:700;text-decoration:underline;text-underline-offset:3px;margin-left:4px}
+#roleGate .rgLink:hover{color:#064d42}#roleGate .rgNote b{font-weight:700}
 /* ==== /รอบ 19 ==== */
 
 
@@ -7392,6 +7394,41 @@ function showReadCheck(){
   const TEAMKEY="BWbqnMgmY130LhKcVThdzcpa";
   if(SHARED)try{sessionStorage.setItem("access",TEAMKEY);}catch(e){}
   let box=null,ifr=null,ready=false,role="rm",queue=[];
+  // ---- โฟลเดอร์กลาง (เปิดเป็นไฟล์จากไดรฟ์แชร์): ข้อมูลปกเก็บเป็นไฟล์ JSON ในโฟลเดอร์ที่เลือก
+  const CANFOLDER=!SHARED&&typeof window.showDirectoryPicker==="function";
+  const FSFILE="HRM_ปกแผน_ข้อมูลกลาง.json";
+  let DIR=null,FOLDER=false,fsChain=Promise.resolve();
+  function idb(mode,fn){return new Promise((res,rej)=>{const q=indexedDB.open("hrm-shared",1);q.onupgradeneeded=()=>q.result.createObjectStore("h");
+    q.onerror=()=>rej(q.error);q.onsuccess=()=>{const t=q.result.transaction("h",mode),st=t.objectStore("h"),r=fn(st);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);};});}
+  const dirReady=CANFOLDER?idb("readonly",st=>st.get("dir")).then(h=>{DIR=h||null;return DIR&&DIR.queryPermission({mode:"readwrite"});}).then(p=>{FOLDER=p==="granted";}).catch(()=>{}):Promise.resolve();
+  async function folderOn(){if(!DIR)return false;if(FOLDER)return true;
+    try{FOLDER=(await DIR.requestPermission({mode:"readwrite"}))==="granted";}catch(e){FOLDER=false;}return FOLDER;}
+  async function pickFolder(){try{const h=await window.showDirectoryPicker({id:"hrm-shared",mode:"readwrite"});
+      DIR=h;FOLDER=true;await idb("readwrite",st=>st.put(h,"dir"));return true;}catch(e){return false;}}
+  function nrev(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+  async function fsRead(){try{const fh=await DIR.getFileHandle(FSFILE);const t=await (await fh.getFile()).text();const j=JSON.parse(t||"{}");
+      return {rev:j.rev||"",data:j.data??null};}catch(e){if(e&&e.name==="NotFoundError")return {rev:"",data:null};throw e;}}
+  async function fsWrite(o){const fh=await DIR.getFileHandle(FSFILE,{create:true});const w=await fh.createWritable();
+    await w.write(JSON.stringify({app:"HRM ROLLING PLAN",at:new Date().toISOString(),rev:o.rev,data:o.data}));await w.close();}
+  async function fsDo(q){
+    if(!FOLDER)return {status:503,body:{error:"folder"}};
+    const cur=await fsRead();
+    if(q.method==="GET"){if(q.inm&&cur.rev&&q.inm===cur.rev)return {status:304};return {status:200,body:cur};}
+    const b=JSON.parse(q.body||"{}");
+    if((b.rev||"")!==cur.rev)return {status:409,body:cur};
+    const next={rev:nrev(),data:b.data??null};await fsWrite(next);
+    // ตรวจซ้ำ เผื่ออีกเครื่องเขียนทับในจังหวะเดียวกัน → ให้ปกรวมข้อมูลใหม่
+    await new Promise(r=>setTimeout(r,350));const chk=await fsRead();
+    if(chk.rev!==next.rev)return {status:409,body:chk};return {status:200,body:{...next,ok:true}};}
+  function fsHandle(q){fsChain=fsChain.then(()=>fsDo(q)).catch(e=>({status:503,body:{error:String(e&&e.name||e)}}))
+    .then(r=>{if(ifr)ifr.contentWindow.postMessage({fsRes:{id:q.id,status:r.status,body:r.body}},"*");});}
+  const FSHOOK=`<script>(function(){var of=window.fetch.bind(window),n=0,wait={};
+    addEventListener("message",function(e){var m=e.data&&e.data.fsRes;if(!m||!wait[m.id])return;var w=wait[m.id];delete wait[m.id];
+      w(new Response(m.status===304?null:JSON.stringify(m.body||{}),{status:m.status,headers:{"Content-Type":"application/json"}}));});
+    window.fetch=function(u,o){if(String(u).indexOf("/api/plan")<0)return of(u,o);o=o||{};var id=++n,h=o.headers||{};
+      return new Promise(function(res,rej){wait[id]=res;if(o.signal)o.signal.addEventListener("abort",function(){if(wait[id]){delete wait[id];rej(new DOMException("timeout","AbortError"));}});
+        parent.postMessage({fsReq:{id:id,method:o.method||"GET",inm:String(h["If-None-Match"]||"").replace(/"/g,""),body:o.body||""}},"*");});};})();<\/script>`;
+  const modeText=()=>SHARED?"ข้อมูลใช้ร่วมกันทุกเครื่อง":FOLDER?"ข้อมูลอยู่ในโฟลเดอร์กลาง":"ข้อมูลเก็บไว้ในเครื่องนี้";
   const BRIDGE=`<script>(function(){
     function when(f){if(typeof loaded!=="undefined"&&loaded&&d)f();else setTimeout(function(){when(f)},150);}
     function pickRole(r){var n=0;(function t(){var w=document.getElementById("welcome");
@@ -7413,9 +7450,11 @@ function showReadCheck(){
     const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
     let html=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
     if(SHARED)html=html.replace("<head>",'<head><meta name="shared" content="1">');
+    else if(FOLDER)html=html.replace("<head>",'<head><meta name="shared" content="1">'+FSHOOK);
     const i=html.lastIndexOf("</body>");return html.slice(0,i)+BRIDGE+html.slice(i);}
   function post(m){if(ready&&ifr)ifr.contentWindow.postMessage(m,"*");else queue.push(m);}
   addEventListener("message",e=>{if(!ifr||e.source!==ifr.contentWindow)return;const m=e.data||{};
+    if(m.fsReq){fsHandle(m.fsReq);return;}
     if(m.cover==="ready"){ready=true;queue.splice(0).forEach(x=>ifr.contentWindow.postMessage(x,"*"));}
     if(m.cover==="filled")toast(`ใส่รายการรีด ${m.n} แถวลงปกแผนแล้ว · ตรวจก่อนให้ PF ยืนยัน`);
     if(m.cover==="skip")toast("ปกแผนวันนี้มีรายการอยู่แล้ว เลยไม่ทับ · กด “ดึงจากแผน” ในหน้าปกถ้าต้องการใส่ใหม่");});
@@ -7423,7 +7462,7 @@ function showReadCheck(){
     box=document.createElement("div");box.id="coverView";box.setAttribute("role","dialog");box.setAttribute("aria-label","ปกแผนการรีด");
     box.innerHTML=`<div class="cvBar"><button class="cvBack" id="cvBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>กลับไปทำแผน</span></button>
       <b>ปกแผนการรีด</b><button class="cvPull" id="cvPull" title="ใส่ประเภทงาน เตา จำนวนแท่ง และวันที่ จากไฟล์แผนที่เปิดอยู่">ดึงจากแผน</button>
-      <span class="cvHint">${SHARED?"ข้อมูลใช้ร่วมกันทุกเครื่อง":"ข้อมูลเก็บไว้ในเครื่องนี้"}</span></div>
+      <span class="cvHint">${modeText()}</span></div>
       <div class="cvLoad" id="cvLoad">กำลังเปิดปกแผน…</div><iframe id="cvFrame" title="ปกแผนการรีด"></iframe>`;
     document.body.appendChild(box);ifr=box.querySelector("iframe");
     box.querySelector("#cvBack").onclick=()=>role==="pf"?showChooser():close();
@@ -7461,10 +7500,20 @@ function showReadCheck(){
     <div class="rgHd"><span class="rgBrand">HRM ROLLING PLAN</span><h1 id="rgT">เลือกส่วนงาน</h1></div>
     <div class="rgRoles"><button data-r="rm" class="rgRm"><b>RM/FM</b><span>จัดทำแผนการรีด · วาง TWI</span></button>
       <button data-r="pf" class="rgPf"><b>PF</b><span>ระบุเวลาและยืนยันปกแผน</span></button></div>
-    <p class="rgNote">${SHARED?"ปกแผนเห็นข้อมูลตรงกันทุกเครื่อง":"เปิดจากไฟล์ในเครื่อง: ปกแผนเก็บไว้ในเครื่องนี้"}</p></div>`;
+    <p class="rgNote" id="rgNote"></p></div>`;
   document.body.appendChild(ch);
-  function showChooser(){close();ch.classList.add("on");}
-  ch.addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(!b)return;role=b.dataset.r;ch.classList.remove("on");
+  function note(){const el=ch.querySelector("#rgNote");if(SHARED){el.textContent="ปกแผนเห็นข้อมูลตรงกันทุกเครื่อง";return;}
+    if(!CANFOLDER){el.textContent="ปกแผนเก็บไว้ในเครื่องนี้";return;}
+    el.innerHTML=DIR?`ปกแผนใช้ไฟล์ในโฟลเดอร์กลาง <b>${DIR.name.replace(/[<&]/g,"")}</b>${FOLDER?"":" · กดเลือกส่วนงานแล้วกด “อนุญาต”"} <button class="rgLink" id="rgDir">เปลี่ยนโฟลเดอร์</button>`
+      :`ปกแผนเก็บไว้ในเครื่องนี้ · ถ้าจะใช้ร่วมกับ PF <button class="rgLink" id="rgDir">เลือกโฟลเดอร์กลาง</button>`;}
+  function rebuild(){if(!box)return;const on=box.classList.contains("on");box.remove();box=null;ifr=null;ready=false;if(on)open();}
+  dirReady.then(note);note();
+  function showChooser(){close();note();ch.classList.add("on");}
+  ch.addEventListener("click",async e=>{
+    if(e.target.closest("#rgDir")){const was=FOLDER;if(await pickFolder()){note();rebuild();toast("เชื่อมโฟลเดอร์กลางแล้ว · ปกแผนจะอ่าน/บันทึกที่นั่น");}return;}
+    const b=e.target.closest("[data-r]");if(!b)return;
+    if(DIR&&!FOLDER){const was=FOLDER;await folderOn();if(FOLDER!==was)rebuild();if(!FOLDER)toast("ไม่ได้อนุญาตโฟลเดอร์กลาง · ปกแผนจะเก็บในเครื่องนี้ก่อน","warn");}
+    role=b.dataset.r;ch.classList.remove("on");
     document.body.classList.toggle("rolePF",role==="pf");
     if(role==="pf"){open();post({coverRole:"pf"});}
     else{build();post({coverRole:"rm"});if(window.meIntro)window.meIntro();}});
