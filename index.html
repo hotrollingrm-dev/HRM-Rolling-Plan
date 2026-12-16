@@ -2647,6 +2647,23 @@ html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgFirst{border:0!importa
 html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgApp{border:0!important;background:var(--card)!important;box-shadow:var(--clay-s)!important;border-radius:16px!important}
 html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgApp button{border:0!important;background:linear-gradient(180deg,#334257,#1d2633)!important;box-shadow:0 4px 10px var(--sc-sd)!important}
 html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgLink{color:#b86a00!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgPrint{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:14px;width:100%;margin-top:12px;padding:14px 18px;border-radius:18px;background:var(--card);color:var(--ink);box-shadow:var(--clay-s);transition:transform var(--t-fast) var(--ez)}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgPrint:hover{transform:translateY(-1px)}html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgPrint:active{transform:translateY(1px);box-shadow:var(--clay-in)}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgPrint:focus-visible{outline:3px solid #f5a524;outline-offset:2px}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgPrint svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgPrint span{display:flex;flex-direction:column}html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgPrint b{font-size:16px}html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgPrint small{font-size:12.5px;color:var(--sub)}
+.prDlg .prBox{max-width:520px;height:auto!important;margin:12vh auto 0;padding:24px 26px 18px;display:flex;flex-direction:column;gap:16px}
+.prDlg h2{margin:0;font:700 22px 'NSTL'}.prDlg .prSt{margin:4px 0 0;font-size:13.5px;color:var(--sub)}
+.prDlg .prSt.warn{color:#b86a00}.prDlg .prSt.ok{color:#1f8a4c}
+.prDlg .prLb{display:block;font-size:13px;font-weight:700;color:var(--sub);margin-bottom:8px}
+.prDlg .prSeg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.prDlg .prSeg button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;padding:14px 16px;border-radius:16px;background:var(--card);box-shadow:var(--clay-s);color:var(--ink)}
+.prDlg .prSeg button b{font-size:24px;line-height:1.1}.prDlg .prSeg button small{font-size:12.5px;color:var(--sub)}
+.prDlg .prSeg button[aria-checked=true]{background:var(--sc-pri);color:#2a1600;box-shadow:0 6px 14px var(--sc-pri-sd),inset 0 2px 2px rgba(255,255,255,.5)}
+.prDlg .prSeg button[aria-checked=true] small{color:#5a3300}
+.prDlg .prSeg button:focus-visible,.prDlg .prChk input:focus-visible{outline:3px solid #f5a524;outline-offset:2px}
+.prDlg .prChk{display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer}.prDlg .prChk input{width:20px;height:20px;accent-color:#f08c00}
+.prDlg .prAct{display:flex;align-items:center;gap:8px}.prDlg .prTip{margin:0;font-size:12px;color:var(--sub)}
 /* ==== /รอบ 25 ==== */
 
 
@@ -7535,7 +7552,30 @@ function showReadCheck(){
       var extra=uid();L.push(extra);d.order=L.join(",");d.date=p.date;d.pf="";
       refresh(old);later();say("ดึงรายการจากแผนแล้ว · ตรวจให้ถูกก่อนให้ PF ยืนยัน");
       parent.postMessage({cover:"filled",n:p.rows.length},"*");});}
-    addEventListener("message",function(e){var m=e.data||{};if(m.coverRole)pickRole(m.coverRole);if(m.fillPlan)fillPlan(m.fillPlan);});
+    var st=document.createElement("style");st.textContent=".paper.hrmPlan{padding:0!important;display:grid!important;place-items:center;background:#fff!important}.paper.hrmPlan::before,.paper.hrmPlan::after{display:none!important}.paper.hrmPlan img{width:100%;height:100%;object-fit:contain;display:block}";
+    document.head.appendChild(st);
+    function printAll(m){when(function(){
+      var area=document.getElementById("pages"),proof=document.getElementById("proof");
+      try{setPaper(m.paper);}catch(x){}
+      var wasPrev=previewing,wasHid=proof?proof.hidden:null;
+      if(proof)proof.hidden=false;
+      if(!wasPrev){try{renderPaper();}catch(x){}}
+      if(!m.cover)[].slice.call(area.children).forEach(function(c){c.remove();});
+      var urls=[],imgs=[];
+      m.pages.forEach(function(b){var u=URL.createObjectURL(b);urls.push(u);var a=document.createElement("article");a.className="paper hrmPlan";
+        var im=document.createElement("img");im.alt="";im.src=u;a.appendChild(im);imgs.push(im);area.appendChild(a);});
+      Promise.all(imgs.map(function(i){return i.decode().catch(function(){});})).then(function(){
+        previewing=true;
+        try{window.print();}finally{
+          previewing=wasPrev;[].slice.call(area.querySelectorAll(".hrmPlan")).forEach(function(x){x.remove();});urls.forEach(function(u){URL.revokeObjectURL(u);});
+          if(!wasPrev)area.replaceChildren();if(proof&&wasHid!==null)proof.hidden=wasHid;
+          parent.postMessage({cover:"printed"},"*");}
+      });});}
+    addEventListener("keydown",function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="p"){e.preventDefault();e.stopImmediatePropagation();parent.postMessage({cover:"ctrlp"},"*");}},true);
+    addEventListener("message",function(e){var m=e.data||{};if(m.coverRole)pickRole(m.coverRole);if(m.fillPlan)fillPlan(m.fillPlan);
+      if(m.printAll)printAll(m.printAll);
+      if(m.askState)when(function(){parent.postMessage({cover:"state",pf:d.pf||"",date:d.date||"",rows:ids(d).filter(function(id){return (d["r_"+id+"_work"]||"").trim();}).length},"*");});
+      if(m.selfPrint){if(previewing)document.getElementById("print").click();else{var p=document.getElementById("preview");if(p)p.click();}}});
     when(function(){parent.postMessage({cover:"ready"},"*");});
   })();<\/script>`;
   async function load(){const b64=document.getElementById("lib-cover").textContent.trim();
@@ -7549,7 +7589,11 @@ function showReadCheck(){
     if(m.fsReq){fsHandle(m.fsReq);return;}
     if(m.cover==="ready"){ready=true;queue.splice(0).forEach(x=>ifr.contentWindow.postMessage(x,"*"));}
     if(m.cover==="filled")toast(`ใส่รายการรีด ${m.n} แถวลงปกแผนแล้ว · ตรวจก่อนให้ PF ยืนยัน`);
-    if(m.cover==="skip")toast("ปกแผนวันนี้มีรายการอยู่แล้ว เลยไม่ทับ · กด “ดึงจากแผน” ในหน้าปกถ้าต้องการใส่ใหม่");});
+    if(m.cover==="skip")toast("ปกแผนวันนี้มีรายการอยู่แล้ว เลยไม่ทับ · กด “ดึงจากแผน” ในหน้าปกถ้าต้องการใส่ใหม่");
+    if(m.cover==="state"||m.cover==="printed"){const f=waiters[m.cover];waiters[m.cover]=null;if(f)f(m);}
+    if(m.cover==="ctrlp"){if(window.HRMPRINT)HRMPRINT.dialog();}});
+  const waiters={};const waitFor=(k,ms)=>new Promise(r=>{waiters[k]=r;if(ms)setTimeout(()=>{if(waiters[k]===r){waiters[k]=null;r(null);}},ms);});
+  window.COVER={build,open,close,isOpen:()=>!!(box&&box.classList.contains("on")),post,waitFor,folder:()=>folderOn(),get role(){return role;},set role(v){role=v;}};
   function build(){if(box)return;
     box=document.createElement("div");box.id="coverView";box.setAttribute("role","dialog");box.setAttribute("aria-label","ปกแผนการรีด");
     box.innerHTML=`<div class="cvBar"><button class="cvBack" id="cvBack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>กลับไปทำแผน</span></button>
@@ -7592,6 +7636,7 @@ function showReadCheck(){
     <div class="rgHd"><span class="rgBrand">HRM ROLLING PLAN</span><h1 id="rgT">เลือกส่วนงาน</h1></div>
     <div class="rgRoles"><button data-r="rm" class="rgRm"><b>RM/FM</b><span>จัดทำแผนการรีด · วาง TWI</span></button>
       <button data-r="pf" class="rgPf"><b>PF</b><span>ระบุเวลาและยืนยันปกแผน</span></button></div>
+    <button class="rgPrint" data-print><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5M6 17H4v-6h16v6h-2M7 14h10v6H7z"/></svg><span><b>พิมพ์แผนการรีด</b><small>ปกแผน + แผนทุกหน้า · A4 / A3 · Ctrl+P</small></span></button>
     <p class="rgNote" id="rgNote"></p></div>`;
   document.body.appendChild(ch);
   function note(){const el=ch.querySelector("#rgNote");if(SHARED){el.textContent="ปกแผนเห็นข้อมูลตรงกันทุกเครื่อง";return;}
@@ -7603,10 +7648,11 @@ function showReadCheck(){
   function showChooser(){close();note();ch.classList.add("on");}
   ch.addEventListener("click",async e=>{
     if(e.target.closest("#rgDir")){if(await pickFolder()===true){note();rebuild();toast("เชื่อมโฟลเดอร์กลางแล้ว · ปกแผนจะอ่าน/บันทึกที่นั่น");}return;}
-    const b=e.target.closest("[data-r]");if(!b)return;
+    const b=e.target.closest("[data-r],[data-print]");if(!b)return;
     if(CANFOLDER&&!DIR){const pk=await pickFolder();if(pk==="wrong"){}else if(pk){note();rebuild();toast("เชื่อมโฟลเดอร์กลางแล้ว");}
       else if(!DIR){toast("ยังไม่ได้เลือกโฟลเดอร์กลาง · ปกแผนจะเก็บในเครื่องนี้ไปก่อน","warn");}}
     else if(DIR&&!FOLDER){const was=FOLDER;await folderOn();if(FOLDER!==was)rebuild();if(!FOLDER)toast("ไม่ได้อนุญาตโฟลเดอร์กลาง · ปกแผนจะเก็บในเครื่องนี้ก่อน","warn");}
+    if(b.hasAttribute("data-print")){role="rm";ch.classList.remove("on");document.body.classList.remove("rolePF");build();if(window.HRMPRINT)HRMPRINT.dialog();return;}
     role=b.dataset.r;ch.classList.remove("on");
     document.body.classList.toggle("rolePF",role==="pf");
     if(role==="pf"){open();post({coverRole:"pf"});}
@@ -7707,6 +7753,83 @@ function showReadCheck(){
     if(go)await restore(w);
     else toast("เริ่มแผนใหม่ · แผนเดิมยังเก็บไว้จนกว่าจะเปิดไฟล์แผนใหม่");};
   window.wipSave=save;
+  window.wipLoad=async function(){let w=null;try{w=await readWip();}catch(e){}if(!w||!w.meta||!w.meta.file)return false;await restore(w);return !!PDFDOC;};
+})();
+
+/* ==================== รอบ 27: พิมพ์ปกแผน + แผนการรีด รวมเป็นชุดเดียว (A4/A3) ==================== */
+(function r27(){
+  const KEY="hrm.print.paper";
+  let busy=false;
+  const getPaper=()=>{try{return localStorage.getItem(KEY)==="A3"?"A3":"A4";}catch(e){return "A4";}};
+  async function ensurePlan(){
+    if(PDFDOC)return true;
+    toast("กำลังเปิดแผนที่บันทึกไว้…");
+    if(window.wipLoad&&await window.wipLoad())return true;
+    toast("ยังไม่มีแผนที่บันทึกไว้ · ให้ RM/FM เปิดไฟล์แผนก่อน","warn");return false;}
+  async function planImages(paper,prog){
+    const bytes=await buildPDF();
+    const doc=await pdfjsLib.getDocument({data:bytes}).promise;const out=[];
+    const target=paper==="A3"?2800:2100;
+    for(let i=1;i<=doc.numPages;i++){
+      prog(i,doc.numPages);
+      const pg=await doc.getPage(i);const v1=pg.getViewport({scale:1});const vp=pg.getViewport({scale:target/Math.max(v1.width,v1.height)});
+      const c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+      const g=c.getContext("2d",{alpha:false});g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);
+      await pg.render({canvasContext:g,viewport:vp}).promise;
+      out.push(await new Promise(r=>c.toBlob(r,"image/png")));c.width=c.height=0;pg.cleanup();}
+    doc.destroy();return out;}
+  async function run(paper,withCover){
+    if(busy)return;busy=true;
+    try{localStorage.setItem(KEY,paper);}catch(e){}
+    const wasOpen=COVER.isOpen();
+    try{
+      if(!await ensurePlan())return;
+      const t=toast("กำลังเตรียมหน้าพิมพ์…");
+      const pages=await planImages(paper,(i,n)=>toast(`กำลังเตรียมหน้าพิมพ์ ${i}/${n}…`));
+      COVER.open();
+      const done=COVER.waitFor("printed");
+      COVER.post({printAll:{paper,cover:withCover,pages}});
+      await done;
+    }catch(e){toast("พิมพ์ไม่ได้: "+(e&&e.message||e),"dan");}
+    finally{busy=false;if(!wasOpen&&COVER.role!=="pf")COVER.close();}}
+  function dialog(){
+    if(busy)return;
+    if(document.querySelector(".modal.on.prDlg"))return;
+    COVER.build();
+    const m=document.createElement("div");m.className="modal on prDlg";
+    let paper=getPaper(),withCover=true;
+    m.innerHTML=`<div class="box prBox" role="dialog" aria-modal="true" aria-labelledby="prT">
+      <div class="prHead"><h2 id="prT">พิมพ์แผนการรีด</h2><p class="prSt" id="prSt">กำลังตรวจปกแผน…</p></div>
+      <div class="prSec"><span class="prLb">ขนาดกระดาษ</span>
+        <div class="prSeg" role="radiogroup" aria-label="ขนาดกระดาษ">
+          <button role="radio" data-p="A4"><b>A4</b><small>แนวนอน</small></button>
+          <button role="radio" data-p="A3"><b>A3</b><small>แนวนอน · ใหญ่ อ่านง่าย</small></button></div></div>
+      <label class="prChk"><input type="checkbox" id="prCov" checked><span>รวม<b>ปกแผนการรีด</b>ไว้หน้าแรก</span></label>
+      <div class="prAct"><button class="big" data-x="pdf" title="เปิดไฟล์ PDF เฉพาะแผน (แบบเดิม)">เฉพาะแผน (PDF)</button><span style="flex:1"></span>
+        <button class="big" data-x="0">ยกเลิก</button><button class="big pri" data-x="1">${"พิมพ์"}</button></div>
+      <p class="prTip">เลือกเครื่องพิมพ์และจำนวนชุดในหน้าต่างถัดไป · ระบบตั้งขนาดกระดาษให้ตามที่เลือก</p></div>`;
+    document.body.appendChild(m);
+    const seg=()=>m.querySelectorAll("[data-p]").forEach(b=>b.setAttribute("aria-checked",b.dataset.p===paper));seg();
+    m.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{paper=b.dataset.p;seg();});
+    const shut=()=>{m.remove();document.removeEventListener("keydown",key,true);};
+    const key=e=>{if(e.key==="Escape"){e.preventDefault();shut();}if(e.key==="Enter"&&e.target.tagName!=="BUTTON"){e.preventDefault();go();}};
+    document.addEventListener("keydown",key,true);
+    const go=()=>{withCover=m.querySelector("#prCov").checked;shut();run(paper,withCover);};
+    m.addEventListener("click",e=>{const b=e.target.closest("[data-x]");if(e.target===m)return shut();if(!b)return;
+      if(b.dataset.x==="1")go();else if(b.dataset.x==="pdf"){shut();ensurePlan().then(ok=>ok&&printPDF());}else shut();});
+    m.querySelector('[data-x="1"]').focus();
+    const st=m.querySelector("#prSt");
+    COVER.waitFor("state",8000).then(s=>{if(!st.isConnected)return;
+      if(!s){st.textContent="ยังอ่านปกแผนไม่ได้ · พิมพ์ได้ แต่ตรวจปกก่อน";st.className="prSt warn";return;}
+      if(!s.rows){st.textContent="ปกแผนยังไม่มีรายการรีด";st.className="prSt warn";}
+      else if(!s.pf){st.textContent=`ปกแผน ${s.rows} รายการ · PF ยังไม่ยืนยัน`;st.className="prSt warn";}
+      else{st.textContent=`ปกแผน ${s.rows} รายการ · PF ยืนยันแล้ว (${s.pf})`;st.className="prSt ok";}});
+    COVER.post({askState:1});}
+  window.HRMPRINT={dialog,run};
+  // ปุ่มพิมพ์เดิม + Ctrl+P → หน้าต่างพิมพ์ชุดเดียว
+  const pb=$("#btnPrint");if(pb){pb.onclick=dialog;pb.title="พิมพ์ปกแผน + แผนการรีด (Ctrl+P)";}
+  document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="p"){e.preventDefault();e.stopPropagation();
+    const g=document.getElementById("roleGate");if(g&&g.classList.contains("on")){const pb2=g.querySelector("[data-print]");if(pb2)pb2.click();return;}dialog();}},true);
 })();
 </script>
 </body>
