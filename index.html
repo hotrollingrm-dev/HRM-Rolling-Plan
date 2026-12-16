@@ -7525,6 +7525,12 @@ function showReadCheck(){
     else{build();post({coverRole:"rm"});if(window.meIntro)window.meIntro();}});
   window.showChooser=showChooser;
   ch.classList.add("on");
+  // ---- เต็มจอแบบโปรแกรม (เปิด html ไฟล์เดียวในเบราว์เซอร์ปกติ → ซ่อนแถบที่อยู่/แท็บ)
+  const isFull=()=>!!document.fullscreenElement;
+  const goFull=()=>{if(!isFull()&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen({navigationUI:"hide"}).catch(()=>{});};
+  // หน้าต่างเบราว์เซอร์ปกติ (มีแถบที่อยู่) → เลือกส่วนงานแล้วเข้าเต็มจอให้เลย · หน้าต่างแบบแอปไม่ต้อง
+  const plainWin=window.toolbar&&window.toolbar.visible&&!matchMedia("(display-mode: standalone)").matches;
+  ch.addEventListener("click",e=>{if(plainWin&&e.target.closest("[data-r]"))goFull();},true);
 })();
 </script>
 </body>
