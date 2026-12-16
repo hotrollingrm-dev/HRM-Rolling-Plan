@@ -6,11 +6,11 @@ const SB_KEY = process.env.SB_KEY || "sb_publishable_5-HLC_EK_px6F3uz6J178Q_a6d8
 async function rpc(fn, args) {
   const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
     method: "POST",
-    headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" },
+    headers: { apikey: SB_KEY, "Content-Type": "application/json" },
     body: JSON.stringify(args),
   });
   const text = await r.text();
-  if (!r.ok) { const e = new Error(text); e.status = /forbidden|42501/.test(text) ? 403 : 502; throw e; }
+  if (!r.ok) { const e = new Error(text); e.status = /forbidden|42501/.test(text) ? 403 : 502; e.up = r.status; throw e; }
   return JSON.parse(text);
 }
 
@@ -35,6 +35,6 @@ module.exports = async (req, res) => {
     res.setHeader("Allow", "GET, PUT");
     return res.status(405).end();
   } catch (e) {
-    return res.status(e.status || 500).json({ error: e.status === 403 ? "forbidden" : "server" });
+    return res.status(e.status || 500).json({ error: e.status === 403 ? "forbidden" : "server", up: e.up || 0 });
   }
 };
