@@ -7616,7 +7616,7 @@ function showReadCheck(){
   // ---- ไอคอนโปรแกรม: เปิด html ในเบราว์เซอร์ปกติ → ให้ดาวน์โหลดตัวสร้างทางลัด (หน้าต่างแอป ไม่มีแถบที่อยู่ + ไอคอน UACJ)
   const plainWin=location.protocol==="file:"&&window.toolbar&&window.toolbar.visible;
   if(plainWin){const card=ch.querySelector(".rgCard");card.insertAdjacentHTML("beforeend",`<div class="rgApp"><img alt="" src="${document.querySelector('link[rel=icon]').href}">
-      <div><b>เปิดเป็นหน้าต่างโปรแกรม</b><span>ไม่มีแถบที่อยู่ · มีไอคอนบน Desktop · ทำครั้งเดียวต่อเครื่อง</span></div>
+      <div><b>เปิดเป็นหน้าต่างโปรแกรม</b><span>ไม่มีแถบที่อยู่ · ได้ไอคอนโปรแกรมบน Desktop และในโฟลเดอร์ที่วางไฟล์นี้</span></div>
       <button id="rgMk">สร้างไอคอน</button></div>`);
     card.querySelector("#rgMk").onclick=()=>{const url=location.href.split("#")[0].split("?")[0].replace(/'/g,"''");
       const ico=document.getElementById("lib-appico").textContent.trim().replace(/(.{76})/g,"$1\r\n");
@@ -7629,6 +7629,7 @@ function showReadCheck(){
         "if(-not $edge){Write-Host 'ไม่พบ Microsoft Edge';exit 1}",
         "$sh=New-Object -ComObject WScript.Shell",
         "foreach($d in @([Environment]::GetFolderPath('Desktop'),(Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))){$l=$sh.CreateShortcut((Join-Path $d 'HRM ROLLING PLAN.lnk'));$l.TargetPath=$edge;$l.Arguments='--app=\"'+$url+'\" --start-maximized';$l.WorkingDirectory=(Split-Path -Parent $edge);$l.IconLocation=$ico+',0';$l.Description='HRM ROLLING PLAN';$l.Save()}",
+        "try{$fp=([Uri]$url).LocalPath;$fd=Split-Path -Parent $fp;$si=Join-Path $fd 'HRM_Rolling_plan.ico';if(-not (Test-Path $si)){Copy-Item $ico $si -Force};$l=$sh.CreateShortcut((Join-Path $fd 'HRM ROLLING PLAN.lnk'));$l.TargetPath=$edge;$l.Arguments='--app=\"'+$url+'\" --start-maximized';$l.WorkingDirectory=(Split-Path -Parent $edge);$l.IconLocation=$si+',0';$l.Description='HRM ROLLING PLAN';$l.Save();Write-Host '  สร้างไอคอนโปรแกรมในโฟลเดอร์เดียวกับไฟล์แล้ว'}catch{Write-Host '  (สร้างไอคอนในโฟลเดอร์ไฟล์ไม่ได้ ข้ามไป)'}",
         "Write-Host '  สร้างไอคอน HRM ROLLING PLAN บน Desktop แล้ว';Start-Process $edge -ArgumentList ('--app=\"'+$url+'\"','--start-maximized');exit 0"];
       const bat=["@echo off","chcp 65001 >nul","title HRM ROLLING PLAN - สร้างไอคอน",
         "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$t=[IO.File]::ReadAllText('%~f0',[Text.Encoding]::UTF8);$i=$t.IndexOf('#PS#'+'START');iex $t.Substring($i)\"",
