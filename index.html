@@ -7437,6 +7437,7 @@ function showReadCheck(){
     window.fetch=function(u,o){if(String(u).indexOf("/api/plan")<0)return of(u,o);o=o||{};var id=++n,h=o.headers||{};
       return new Promise(function(res,rej){wait[id]=res;if(o.signal)o.signal.addEventListener("abort",function(){if(wait[id]){delete wait[id];rej(new DOMException("timeout","AbortError"));}});
         parent.postMessage({fsReq:{id:id,method:o.method||"GET",inm:String(h["If-None-Match"]||"").replace(/"/g,""),body:o.body||""}},"*");});};})();<\/script>`;
+  window.HRMFS={on:()=>FOLDER&&!!DIR,dir:()=>DIR};
   const modeText=()=>SHARED?"ข้อมูลใช้ร่วมกันทุกเครื่อง":FOLDER?"ข้อมูลอยู่ในโฟลเดอร์กลาง":"ข้อมูลเก็บไว้ในเครื่องนี้";
   const BRIDGE=`<script>(function(){
     function when(f){if(typeof loaded!=="undefined"&&loaded&&d)f();else setTimeout(function(){when(f)},150);}
@@ -7527,7 +7528,7 @@ function showReadCheck(){
     role=b.dataset.r;ch.classList.remove("on");
     document.body.classList.toggle("rolePF",role==="pf");
     if(role==="pf"){open();post({coverRole:"pf"});}
-    else{build();post({coverRole:"rm"});if(window.meIntro)window.meIntro();}});
+    else{build();post({coverRole:"rm"});if(window.meIntro)window.meIntro();if(window.afterRM)window.afterRM();}});
   window.showChooser=showChooser;
   ch.classList.add("on");
   // ---- ไอคอนโปรแกรม: เปิด html ในเบราว์เซอร์ปกติ → ให้ดาวน์โหลดตัวสร้างทางลัด (หน้าต่างแอป ไม่มีแถบที่อยู่ + ไอคอน UACJ)
@@ -7557,6 +7558,59 @@ function showReadCheck(){
       let bin="";data.forEach(c=>bin+=String.fromCharCode(c));
       const a=document.createElement("a");a.href="data:application/octet-stream;base64,"+btoa(bin);a.download=NAME;
       document.body.appendChild(a);a.click();a.remove();done();};}
+})();
+
+/* ==================== รอบ 24: แผนที่ทำค้าง — บันทึกเองตลอด · RM/FM เข้ามาแล้วถามว่าไปแผนเดิมหรือเริ่มใหม่ ==================== */
+(function r24(){
+  const JN="HRM_แผนค้าง.json",PN="HRM_แผนค้าง.pdf";
+  let lastJ="",lastPdf="",saving=false;
+  function idbW(mode,fn){return new Promise((res,rej)=>{const q=indexedDB.open("hrm-shared",1);q.onupgradeneeded=()=>q.result.createObjectStore("h");
+    q.onerror=()=>rej(q.error);q.onsuccess=()=>{const t=q.result.transaction("h",mode),st=t.objectStore("h"),r=fn(st);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);};});}
+  const fsOn=()=>window.HRMFS&&window.HRMFS.on();
+  async function put(name,data){const fh=await HRMFS.dir().getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(data);await w.close();}
+  async function get(name,bin){try{const f=await (await HRMFS.dir().getFileHandle(name)).getFile();return bin?await f.arrayBuffer():await f.text();}
+    catch(e){if(e&&e.name==="NotFoundError")return null;throw e;}}
+  function meta(){return {app:"HRM ROLLING PLAN",file:FILENAME,np:NPAGES,size:RAW?RAW.byteLength:0,objs:OBJS,seq:SQ,style:S,ts:Date.now()};}
+  // บันทึก: โฟลเดอร์กลาง (ถ้าเชื่อมไว้) ไม่งั้นเก็บในเครื่อง · PDF เขียนครั้งเดียวต่อไฟล์ ข้อมูลบนแผนเขียนเมื่อมีการเปลี่ยน
+  async function save(force){
+    if(saving||!PDFDOC||!RAW||!FILENAME)return;
+    const m=meta(),j=JSON.stringify([m.file,m.size,m.objs,m.seq,m.style]);if(!force&&j===lastJ)return;
+    saving=true;
+    try{const fs=fsOn(),pk=(fs?"F|":"L|")+FILENAME+"|"+RAW.byteLength;
+      if(fs){if(pk!==lastPdf){await put(PN,RAW.slice(0));lastPdf=pk;}await put(JN,JSON.stringify(m));}
+      else{if(pk!==lastPdf){await idbW("readwrite",st=>st.put(RAW.slice(0),"wipPdf"));lastPdf=pk;}await idbW("readwrite",st=>st.put({meta:m},"wip"));}
+      lastJ=j;}
+    catch(e){}finally{saving=false;}}
+  async function readWip(){
+    if(fsOn()){const t=await get(JN);if(!t)return null;return {meta:JSON.parse(t),pdf:()=>get(PN,true),where:"โฟลเดอร์กลาง"};}
+    const r=await idbW("readonly",st=>st.get("wip"));if(!r||!r.meta)return null;
+    return {meta:r.meta,pdf:()=>idbW("readonly",st=>st.get("wipPdf")),where:"เครื่องนี้"};}
+  setInterval(()=>save(),5000);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)save();});
+  const p2=n=>String(n).padStart(2,"0");
+  const when=ts=>{const t=new Date(ts);return `${p2(t.getDate())}/${p2(t.getMonth()+1)}/${t.getFullYear()} ${p2(t.getHours())}:${p2(t.getMinutes())} น.`;};
+  async function restore(w){
+    const buf=await w.pdf();if(!buf){toast("ไม่พบไฟล์แผน PDF ที่ทำค้างไว้ · เปิดไฟล์แผนใหม่","warn");return;}
+    try{const r=JSON.parse(localStorage.getItem("twi.recover")||"null");if(r){r.saved=true;localStorage.setItem("twi.recover",JSON.stringify(r));}}catch(e){}
+    FILEHANDLE=null;FILEPATH=null;
+    await openPDF(buf,w.meta.file);if(typeof updateSaveBtn==="function")updateSaveBtn();
+    if(!PDFDOC)return;
+    await new Promise(r=>setTimeout(r,700));
+    loadWork(JSON.stringify(w.meta));
+    lastPdf=(fsOn()?"F|":"L|")+w.meta.file+"|"+buf.byteLength;lastJ=JSON.stringify([FILENAME,RAW.byteLength,OBJS,SQ,S]);
+    toast(`กลับมาที่แผนเดิมแล้ว · ${w.meta.file}`);}
+  window.afterRM=async function(){
+    if(PDFDOC)return;                       // เปิดแผนอยู่แล้ว ไม่ต้องถาม
+    let w=null;try{w=await readWip();}catch(e){}
+    if(!w||!w.meta||!w.meta.file)return;
+    await new Promise(r=>setTimeout(r,1900));   // รอรูปโปรไฟล์ซูมเสร็จ
+    if(PDFDOC)return;
+    const n=(w.meta.objs||[]).filter(o=>o.type==="text").length;
+    const go=await askBox("มีแผนที่ทำค้างไว้",
+      `${w.meta.file}\n${w.meta.np||"?"} หน้า · ข้อความบนแผน ${n} รายการ\nบันทึกล่าสุด ${when(w.meta.ts)} (${w.where})`,"ไปที่แผนเดิม","เริ่มทำแผนใหม่");
+    if(go)await restore(w);
+    else toast("เริ่มแผนใหม่ · แผนเดิมยังเก็บไว้จนกว่าจะเปิดไฟล์แผนใหม่");};
+  window.wipSave=save;
 })();
 </script>
 </body>
