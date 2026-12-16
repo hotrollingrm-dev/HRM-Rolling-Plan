@@ -2,6 +2,6 @@
 
 เว็บแอปเขียน TWI ลง Hot Order List (UACJ Hot Rolling · RM Team) — deploy ที่ Vercel
 
-- ตัวโปรแกรมใน `index.html` ถูกเข้ารหัส (AES-GCM + PBKDF2) ต้องใส่รหัสทีมก่อนใช้ เครื่องเดิมจำไว้ 7 วัน
+- ไม่มีรหัสผ่าน เปิดแล้วเลือกส่วนงาน (RM/FM หรือ PF) · ปกแผนใช้ข้อมูลกลางผ่าน `/api/plan` (Supabase)
 - ไฟล์ PDF / Excel ที่เปิดในโปรแกรมทำงานในเครื่องเท่านั้น ไม่ถูกส่งขึ้นเน็ต
-- อัปเดต: สร้าง `index.html` ใหม่ด้วย `node tools/build.js <app.html> <รหัส> index.html` แล้ว push → Vercel deploy เอง
+- อัปเดต: คัดลอกไฟล์โปรแกรมทับ `index.html` แล้ว push → Vercel deploy เอง
