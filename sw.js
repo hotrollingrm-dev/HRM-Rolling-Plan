@@ -1,6 +1,6 @@
 /* HRM ROLLING PLAN — เก็บโปรแกรมไว้ในเครื่อง เปิดแอปได้แม้ไม่ได้เปิดเซิร์ฟเวอร์
    เซิร์ฟเวอร์เปิดอยู่ = ดึงเวอร์ชันล่าสุดก่อน · ปิดอยู่ = ใช้ตัวที่เก็บไว้ */
-const CACHE = "hrm-plan-gh8";
+const CACHE = "hrm-plan-gh9";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "favicon.ico"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

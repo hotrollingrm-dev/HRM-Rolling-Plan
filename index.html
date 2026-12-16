@@ -2559,7 +2559,7 @@ body.noanim #coverView.on{animation:none}
 .cvPull:active{transform:translateY(2px);box-shadow:none}
 body.noanim .rgCard{animation:none}
 #roleGate .rgLink{all:unset;cursor:pointer;color:#0b6e5e;font-weight:700;text-decoration:underline;text-underline-offset:3px;margin-left:4px}
-#roleGate .rgLink:hover{color:#064d42}#roleGate .rgNote b{font-weight:700}
+#roleGate .rgLink:hover{color:#064d42}#roleGate .rgNote b{font-weight:700}#roleGate .rgFirst{display:block;padding:10px 12px;border:1.5px dashed #0b6e5e;border-radius:10px;background:#e8f6f2;color:#123;line-height:1.55}
 /* ==== /รอบ 19 ==== */
 
 
@@ -7403,8 +7403,12 @@ function showReadCheck(){
   const dirReady=CANFOLDER?idb("readonly",st=>st.get("dir")).then(h=>{DIR=h||null;return DIR&&DIR.queryPermission({mode:"readwrite"});}).then(p=>{FOLDER=p==="granted";}).catch(()=>{}):Promise.resolve();
   async function folderOn(){if(!DIR)return false;if(FOLDER)return true;
     try{FOLDER=(await DIR.requestPermission({mode:"readwrite"}))==="granted";}catch(e){FOLDER=false;}return FOLDER;}
-  async function pickFolder(){try{const h=await window.showDirectoryPicker({id:"hrm-shared",mode:"readwrite"});
-      DIR=h;FOLDER=true;await idb("readwrite",st=>st.put(h,"dir"));return true;}catch(e){return false;}}
+  // ต้องเป็นโฟลเดอร์เดียวกับที่วางไฟล์โปรแกรม (ทุกเครื่องเปิดจากไดรฟ์กลางที่เดียวกัน)
+  const PROG=(()=>{try{return decodeURIComponent(location.pathname.split("/").pop()||"");}catch(e){return "";}})();
+  async function pickFolder(){let h;try{h=await window.showDirectoryPicker({id:"hrm-shared",mode:"readwrite"});}catch(e){return false;}
+    if(/\.html?$/i.test(PROG)){try{await h.getFileHandle(PROG);}catch(e){
+      toast(`โฟลเดอร์ “${h.name}” ไม่มีไฟล์ ${PROG} · เลือกโฟลเดอร์ในไดรฟ์กลางที่วางโปรแกรมไว้`,"warn");return "wrong";}}
+    DIR=h;FOLDER=true;try{await idb("readwrite",st=>st.put(h,"dir"));}catch(e){}return true;}
   function nrev(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
   async function fsRead(){try{const fh=await DIR.getFileHandle(FSFILE);const t=await (await fh.getFile()).text();const j=JSON.parse(t||"{}");
       return {rev:j.rev||"",data:j.data??null};}catch(e){if(e&&e.name==="NotFoundError")return {rev:"",data:null};throw e;}}
@@ -7505,14 +7509,16 @@ function showReadCheck(){
   function note(){const el=ch.querySelector("#rgNote");if(SHARED){el.textContent="ปกแผนเห็นข้อมูลตรงกันทุกเครื่อง";return;}
     if(!CANFOLDER){el.textContent="ปกแผนเก็บไว้ในเครื่องนี้";return;}
     el.innerHTML=DIR?`ปกแผนใช้ไฟล์ในโฟลเดอร์กลาง <b>${DIR.name.replace(/[<&]/g,"")}</b>${FOLDER?"":" · กดเลือกส่วนงานแล้วกด “อนุญาต”"} <button class="rgLink" id="rgDir">เปลี่ยนโฟลเดอร์</button>`
-      :`ปกแผนเก็บไว้ในเครื่องนี้ · ถ้าจะใช้ร่วมกับ PF <button class="rgLink" id="rgDir">เลือกโฟลเดอร์กลาง</button>`;}
+      :`<span class="rgFirst">ครั้งแรกในเครื่องนี้: กดเลือกส่วนงาน แล้วเลือก<b>โฟลเดอร์ในไดรฟ์กลางที่วางโปรแกรมไว้</b> ปกแผนจะใช้ข้อมูลชุดเดียวกับทุกเครื่อง</span>`;}
   function rebuild(){if(!box)return;const on=box.classList.contains("on");box.remove();box=null;ifr=null;ready=false;if(on)open();}
   dirReady.then(note);note();
   function showChooser(){close();note();ch.classList.add("on");}
   ch.addEventListener("click",async e=>{
-    if(e.target.closest("#rgDir")){const was=FOLDER;if(await pickFolder()){note();rebuild();toast("เชื่อมโฟลเดอร์กลางแล้ว · ปกแผนจะอ่าน/บันทึกที่นั่น");}return;}
+    if(e.target.closest("#rgDir")){if(await pickFolder()===true){note();rebuild();toast("เชื่อมโฟลเดอร์กลางแล้ว · ปกแผนจะอ่าน/บันทึกที่นั่น");}return;}
     const b=e.target.closest("[data-r]");if(!b)return;
-    if(DIR&&!FOLDER){const was=FOLDER;await folderOn();if(FOLDER!==was)rebuild();if(!FOLDER)toast("ไม่ได้อนุญาตโฟลเดอร์กลาง · ปกแผนจะเก็บในเครื่องนี้ก่อน","warn");}
+    if(CANFOLDER&&!DIR){const pk=await pickFolder();if(pk==="wrong"){}else if(pk){note();rebuild();toast("เชื่อมโฟลเดอร์กลางแล้ว");}
+      else if(!DIR){toast("ยังไม่ได้เลือกโฟลเดอร์กลาง · ปกแผนจะเก็บในเครื่องนี้ไปก่อน","warn");}}
+    else if(DIR&&!FOLDER){const was=FOLDER;await folderOn();if(FOLDER!==was)rebuild();if(!FOLDER)toast("ไม่ได้อนุญาตโฟลเดอร์กลาง · ปกแผนจะเก็บในเครื่องนี้ก่อน","warn");}
     role=b.dataset.r;ch.classList.remove("on");
     document.body.classList.toggle("rolePF",role==="pf");
     if(role==="pf"){open();post({coverRole:"pf"});}
