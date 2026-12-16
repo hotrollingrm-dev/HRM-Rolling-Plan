@@ -35,6 +35,6 @@ module.exports = async (req, res) => {
     res.setHeader("Allow", "GET, PUT");
     return res.status(405).end();
   } catch (e) {
-    return res.status(e.status || 500).json({ error: e.status === 403 ? "forbidden" : "server", up: e.up || 0 });
+    return res.status(e.status || 500).json({ error: e.status === 403 ? "forbidden" : "server", up: e.up || 0, m: String(e.message).slice(0, 200) });
   }
 };
