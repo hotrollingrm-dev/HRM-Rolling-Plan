@@ -2566,6 +2566,88 @@ body.noanim .rgCard{animation:none}
 #roleGate .rgApp button{all:unset;cursor:pointer;padding:9px 14px;border:1.5px solid #222;border-radius:10px;background:#1f5fd1;color:#fff;font-weight:700;box-shadow:0 3px 0 #222;white-space:nowrap}
 #roleGate .rgApp button:hover{background:#174bab}#roleGate .rgApp button:active{transform:translateY(2px);box-shadow:0 1px 0 #222}
 /* ==== /รอบ 19 ==== */
+/* ==== รอบ 25: ธีม STEEL CLAY (เทาเหล็กนวล · นูนนุ่ม · ปุ่มหลักอำพัน) — เงาไม่ขยับ ไม่มี blur ==== */
+:root,body{
+  --nb:rgba(40,55,80,.14); --nbw:1px;
+  --bz:#e3e8ef; --bz-2:#d8dee7; --bg:#e9edf3; --card:#f6f8fb; --cream:#f6f8fb; --soft:#e9edf3; --pill:#f6f8fb;
+  --line:#d3dae4; --line-s:#bcc6d3; --ink:#1d2633; --sub:#5f6c80; --wood:#1d2633; --wood-d:#1d2633; --royal:#1d2633; --dark:#1d2633;
+  --lime:#f5a524; --lime-d:#e08e00; --butter:#f5a524; --nb-y:#f5a524;
+  --sc-hi:rgba(255,255,255,.9); --sc-lo:rgba(30,45,70,.07); --sc-sd:rgba(55,72,100,.20); --sc-sd2:rgba(55,72,100,.14);
+  --sc-pri:linear-gradient(180deg,#ffb547,#f08c00); --sc-pri-sd:rgba(240,140,0,.38);
+  --stk:0 2px 0 rgba(40,55,80,.10); --ol:rgba(40,55,80,.22); --stageA:#e3e8ef; --stageB:#e3e8ef;
+  --clay:0 10px 22px var(--sc-sd),inset 0 2px 3px var(--sc-hi),inset 0 -4px 8px var(--sc-lo);
+  --clay-s:0 4px 10px var(--sc-sd2),inset 0 1.5px 2px var(--sc-hi),inset 0 -3px 6px var(--sc-lo);
+  --clay-in:inset 0 3px 7px rgba(30,45,70,.12),inset 0 -2px 3px var(--sc-hi);
+}
+body.dark{
+  --nb:rgba(0,0,0,.35); --bz:#141a24; --bz-2:#10151d; --bg:#1a212d; --card:#232c3a; --cream:#232c3a; --soft:#1d2531; --pill:#2a3444;
+  --line:#344155; --line-s:#46546a; --ink:#e9eef6; --sub:#9aa7bb; --wood:#e9eef6; --wood-d:#e9eef6; --royal:#e9eef6; --dark:#e9eef6;
+  --sc-hi:rgba(255,255,255,.07); --sc-lo:rgba(0,0,0,.28); --sc-sd:rgba(0,0,0,.45); --sc-sd2:rgba(0,0,0,.35); --stageA:#141a24; --stageB:#141a24;
+}
+html,html body.planner:not(#_):not(#__){background:linear-gradient(160deg,#eef1f5,#dfe4ec)!important}
+html body.dark.planner:not(#_){background:linear-gradient(160deg,#18202b,#10151d)!important}
+/* พื้นผิวใหญ่ */
+html:not(#a) body:not(#_):not(#__):not(#___) main{border:0!important;border-radius:26px!important;background:var(--bg)!important;box-shadow:var(--clay)!important}
+html:not(#a) body:not(#_):not(#__):not(#___) :is(section.stp,.card,.modal .box,#roleGate .rgCard,.cpBox,.bPop){border:0!important;box-shadow:var(--clay)!important;border-radius:20px!important}
+html:not(#a) body:not(#_):not(#__):not(#___) section.stp{background:var(--card)!important}
+/* ปุ่มและกล่องเครื่องมือ */
+html:not(#a) body:not(#_):not(#__):not(#___) :is(.big,.bTab,.hbtn,.hdTools>.gbtn,.hdTools .gbox,.stepSave .big,#film .fTg,#meAv,.dCtx,.dStep,.dSel){border:0!important;box-shadow:var(--clay-s)!important;background:var(--card)!important;color:var(--ink)!important}
+html:not(#a) body:not(#_):not(#__):not(#___) :is(.big,.bTab,.hbtn,.hdTools>.gbtn,.stepSave .big){border-radius:13px!important;transition:transform var(--t-fast) var(--ez),box-shadow var(--t-fast) var(--ez)!important}
+html:not(#a) body:not(#_):not(#__):not(#___) .hdTools .gbox{border-radius:15px!important;background:var(--soft)!important;box-shadow:var(--clay-in)!important}
+html:not(#a) body:not(#_):not(#__):not(#___) :is(.big,.bTab,.hbtn,.hdTools>.gbtn):active{transform:translateY(1px);box-shadow:var(--clay-in)!important}
+html:not(#a):not(#b) body:not(#_):not(#__):not(#___) :is(.big.pri,#btnExport,.stepSave .big.pri){background:var(--sc-pri)!important;color:#2a1600!important;box-shadow:0 6px 14px var(--sc-pri-sd),inset 0 2px 2px rgba(255,255,255,.5),inset 0 -3px 6px rgba(120,60,0,.18)!important}
+html:not(#a) body:not(#_):not(#__):not(#___) .big:disabled,html:not(#a) body:not(#_):not(#__):not(#___) .big[disabled]{opacity:.5!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #meAv{border-radius:50%!important;border:3px solid var(--card)!important}
+/* แท็บขั้นตอนด้านขวา: เทาเหล็กไล่เฉด */
+html:not(#a) body:not(#_):not(#__):not(#___) #bTabs button{border:0!important;box-shadow:var(--clay-s)!important;color:#fff!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #bTabs button:nth-child(1){background:#1d2633!important}html:not(#a) body:not(#_):not(#__):not(#___) #bTabs button:nth-child(2){background:#334257!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #bTabs button:nth-child(3){background:#4c5e78!important}html:not(#a) body:not(#_):not(#__):not(#___) #bTabs button:nth-child(4){background:#6d819e!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #bTabs button:nth-child(5){background:#93a4bc!important;color:#16202c!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #bTabs button.on{box-shadow:0 8px 18px var(--sc-sd),inset 0 2px 2px rgba(255,255,255,.25),inset 0 0 0 3px #f5a524!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #bTabs button.done .tk{color:#f5a524!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #bTabs #cvTab{background:var(--sc-pri)!important;color:#2a1600!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #bTabs #cvTab[aria-pressed=true]{box-shadow:var(--clay-in)!important}
+/* พื้นที่แผน: เรียบ ไม่มีลาย (เบาเครื่อง) */
+html:not(#a) body:not(#_):not(#__):not(#___) #stage{border:0!important;border-radius:18px!important;background:var(--bz)!important;background-image:none!important;box-shadow:var(--clay-in)!important;margin-left:0!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #holder{border:0!important;border-radius:4px!important;box-shadow:0 12px 26px rgba(30,45,70,.16)!important}
+/* แถบเครื่องมือด้านบน (แนวนอน) */
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop{gap:6px!important;padding:6px 8px!important;border-radius:18px!important;background:var(--card)!important;box-shadow:var(--clay-s)!important;flex-wrap:nowrap!important;min-height:48px;align-items:center}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dLb{display:none!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dSep{width:1px!important;height:24px!important;background:var(--line)!important;margin:0 2px!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dTools{display:flex;align-items:center;gap:3px;padding:3px;border-radius:13px;background:var(--soft);box-shadow:var(--clay-in)}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dTools .rm-b{width:34px!important;height:34px!important;min-width:0!important;padding:0!important;border:0!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important;color:var(--sub)!important;display:grid!important;place-items:center}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dTools .rm-b .ic{width:19px!important;height:19px!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dTools .rm-b :is(.lb,span){display:none!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dTools .rm-b:hover{background:var(--card)!important;color:var(--ink)!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dTools .rm-b[aria-pressed=true]{background:var(--sc-pri)!important;color:#2a1600!important;box-shadow:0 3px 8px var(--sc-pri-sd),inset 0 1px 1px rgba(255,255,255,.5)!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop :is(#rmUndo,#rmRedo){width:34px!important;height:34px!important;border:0!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dSw{width:22px!important;height:22px!important;border:0!important;box-shadow:inset 0 -3px 4px rgba(0,0,0,.18),inset 0 2px 3px rgba(255,255,255,.45),0 2px 4px var(--sc-sd2)!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .bTab{height:34px!important;min-height:0!important;padding:0 10px!important;font-size:13px!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dCtx{height:28px;display:inline-flex;align-items:center;padding:0 10px!important;border-radius:999px!important;font-size:12px!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dStep{border-radius:11px!important;box-shadow:var(--clay-in)!important;background:var(--soft)!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dSel{height:34px!important;border-radius:11px!important;box-shadow:var(--clay-in)!important;background:var(--soft)!important;max-width:128px}
+html:not(#a) body:not(#_):not(#__):not(#___) #bBar #rightMini{display:none!important}
+@media (max-width:1500px){html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .bTab span{display:none!important}html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .bTab{padding:0 9px!important}}
+@media (max-width:1520px){html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dCtx{display:none!important}
+ html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dSw:nth-of-type(n+5){display:none!important}
+ html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dSel{max-width:118px}}
+/* แถบหน้าย่อ + ข้อความแจ้ง */
+html:not(#a) body:not(#_):not(#__):not(#___) #film .fTg{border-radius:14px!important}
+html:not(#a) body:not(#_):not(#__):not(#___) .toast{background:#1d2633!important;color:#fff!important;border:0!important;box-shadow:0 10px 24px rgba(20,30,45,.3)!important;border-radius:14px!important}
+/* ช่องกรอก / ชิป ในแผงซ้าย */
+html:not(#a) body:not(#_):not(#__):not(#___) :is(input[type=text],input[type=number],input:not([type]),select,textarea){border-color:var(--line)!important}
+/* เครื่องช้า: เงาชั้นเดียว */
+html body.noanim:not(#_):not(#__):not(#___) :is(main,section.stp,.card,.big,.bTab,.hbtn,.gbtn,.gbox,#bTabs button,#dockTop,#stage,#holder){box-shadow:0 2px 6px rgba(40,55,80,.18)!important;transition:none!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate{background:linear-gradient(160deg,#eef1f5,#dfe4ec)!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgRoles button{border:0!important;border-radius:20px!important;box-shadow:0 10px 22px var(--sc-sd),inset 0 2px 3px rgba(255,255,255,.35),inset 0 -5px 10px rgba(0,0,0,.14)!important;transition:transform var(--t-fast) var(--ez)!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgRoles button:hover{transform:translateY(-2px)}html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgRoles button:active{transform:translateY(1px)}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgRm{background:linear-gradient(180deg,#334257,#1d2633)!important;color:#fff!important}html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgRm span{color:#c9d3e1!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgPf{background:var(--sc-pri)!important;color:#2a1600!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgFirst{border:0!important;background:var(--soft)!important;box-shadow:var(--clay-in)!important;border-radius:14px!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgApp{border:0!important;background:var(--card)!important;box-shadow:var(--clay-s)!important;border-radius:16px!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgApp button{border:0!important;background:linear-gradient(180deg,#334257,#1d2633)!important;box-shadow:0 4px 10px var(--sc-sd)!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #roleGate .rgLink{color:#b86a00!important}
+/* ==== /รอบ 25 ==== */
 
 
 
@@ -7560,6 +7642,19 @@ function showReadCheck(){
       document.body.appendChild(a);a.click();a.remove();done();};}
 })();
 
+
+/* ==================== รอบ 25: เครื่องมือวาดย้ายเข้าแถบแนวนอนด้านบน ==================== */
+(function r25(){
+  const top=$("#dockTop"),rail=$("#rightMini");if(!top||!rail||top.querySelector(".dTools"))return;
+  const g=document.createElement("div");g.className="dTools";g.setAttribute("role","group");g.setAttribute("aria-label","เครื่องมือวาด");
+  rail.querySelectorAll('.rm-b[data-mt],#rmSHL').forEach(b=>g.appendChild(b));
+  const ctx=top.querySelector("#dCtx");
+  if(ctx&&ctx.nextSibling)top.insertBefore(g,ctx.nextSibling);else top.insertBefore(g,top.firstChild);
+  const sp=document.createElement("span");sp.className="dSep";g.after(sp);
+  syncMini=function(){$$("#dockTop [data-mt],#rightMini [data-mt]").forEach(b=>{const k=b.dataset.mt;
+    b.setAttribute("aria-pressed",k===TOOL||(TOOL==="shape"&&k==="shape:"+S.shape));});};
+  syncMini();
+})();
 /* ==================== รอบ 24: แผนที่ทำค้าง — บันทึกเองตลอด · RM/FM เข้ามาแล้วถามว่าไปแผนเดิมหรือเริ่มใหม่ ==================== */
 (function r24(){
   const JN="HRM_แผนค้าง.json",PN="HRM_แผนค้าง.pdf";
