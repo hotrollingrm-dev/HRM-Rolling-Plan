@@ -2675,6 +2675,34 @@ html:not(#a) body:not(#_):not(#__):not(#___) #coverView .cvBack{background:linea
 html:not(#a) body:not(#_):not(#__):not(#___) #coverView :is(.cvBack,.cvPull):active{box-shadow:var(--clay-in)!important;transform:translateY(1px)}
 html:not(#a) body:not(#_):not(#__):not(#___) #coverView .cvHint{color:var(--sub)!important}html:not(#a) body:not(#_):not(#__):not(#___) #coverView{background:var(--bz)!important}
 /* ==== /รอบ 25 ==== */
+/* ==== รอบ 33: หัวโปรแกรม — สถานะงาน · เมนูมุมมอง · จอแคบ ==== */
+html:not(#a) body:not(#_):not(#__):not(#___) header>img.logo{border-radius:12px;box-shadow:var(--clay-s)}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdStat{display:flex;align-items:center;gap:6px;margin:0 auto;padding:4px;border-radius:15px;background:var(--soft);box-shadow:var(--clay-in);min-width:0}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdStat .st{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:11px;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;cursor:default}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdStat .st i{width:9px;height:9px;border-radius:50%;background:#9aa6b8;flex:none}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdStat .st small{font-weight:500;color:var(--sub);font-size:12.5px}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdStat .st.ok i{background:#22a06b}html:not(#a) body:not(#_):not(#__):not(#___) #hdStat .st.wait i{background:#f08c00}html:not(#a) body:not(#_):not(#__):not(#___) #hdStat .st.bad i{background:#d9342b}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdStat button.st{cursor:pointer}html:not(#a) body:not(#_):not(#__):not(#___) #hdStat button.st:hover{background:var(--card)}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdStat button.st:focus-visible{outline:3px solid #f5a524;outline-offset:1px}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdStat .st.ready{background:#e5f5ec;color:#16653f}html:not(#a) body:not(#_):not(#__):not(#___) #hdStat .st.ready small{color:#2b7a52}
+html:not(#a) body:not(#_):not(#__):not(#___) header>#hdMore{position:relative;display:block!important;visibility:visible!important;opacity:1!important}
+html:not(#a) body:not(#_):not(#__):not(#___) header #btnMore{display:grid!important;place-items:center;visibility:visible!important;opacity:1!important;width:44px;height:44px;border:0!important;border-radius:13px!important;background:var(--card)!important;box-shadow:var(--clay-s)!important;color:var(--ink)!important}
+html:not(#a) body:not(#_):not(#__):not(#___) header #btnMore .ic{width:20px;height:20px;fill:currentColor;stroke:none}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdMenu .hbtn{visibility:visible!important;opacity:1!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdMenu{position:absolute;right:0;top:52px;z-index:1200;min-width:240px;padding:6px;border-radius:16px;background:var(--card);box-shadow:0 18px 40px rgba(30,45,70,.22),inset 0 1px 0 rgba(255,255,255,.8);display:none}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdMenu.on{display:block}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdMenu .hbtn{all:unset;box-sizing:border-box;display:flex!important;align-items:center;gap:12px;width:100%;height:42px;padding:0 12px;border-radius:11px;font-size:14px;color:var(--ink);cursor:pointer;box-shadow:none!important;background:transparent!important}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdMenu .hbtn:hover{background:var(--soft)!important}html:not(#a) body:not(#_):not(#__):not(#___) #hdMenu .hbtn .ic{width:20px;height:20px}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdMenu .hbtn::after{content:attr(data-lb)}
+html:not(#a) body:not(#_):not(#__):not(#___) #emptyImp{display:none!important}
+@media (max-width:1320px){html:not(#a) body:not(#_):not(#__):not(#___) #hdStat .st small{display:none}}
+@media (max-width:1180px){html:not(#a) body:not(#_):not(#__):not(#___) #btnExport .lb,html:not(#a) body:not(#_):not(#__):not(#___) #btnPrint .lb,html:not(#a) body:not(#_):not(#__):not(#___) #btnOverwrite .lb{display:none!important}
+ html:not(#a) body:not(#_):not(#__):not(#___) #dockTop{flex-wrap:wrap!important;row-gap:6px!important} html:not(#a) body:not(#_):not(#__):not(#___) #dockTop .dSel{max-width:110px}}
+@media (max-width:1100px){html:not(#a) body:not(#_):not(#__):not(#___) #hdStat .st.save{display:none}}
+html:not(#a) body:not(#_):not(#__):not(#___) #hdMenu .hbtn>:not(svg){display:none!important}html:not(#a) body:not(#_):not(#__):not(#___) #hdMenu .hbtn{font-size:14px!important}
+@media (max-width:1600px){html:not(#a) body:not(#_):not(#__):not(#___) #btnOverwrite .lb{display:none!important}html:not(#a) body:not(#_):not(#__):not(#___) #btnOverwrite{width:44px!important;padding:0!important;justify-content:center}}
+@media (max-width:1500px){html:not(#a) body:not(#_):not(#__):not(#___) #hdStat .st small{display:none}}
+/* ==== /รอบ 33 ==== */
 
 
 
@@ -6611,11 +6639,7 @@ $("#btnFull").onclick=()=>{
     window.pywebview.api.toggle_fullscreen();return;}
   if(document.fullscreenElement)document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(()=>{});};
-let fsAsked=false;
-document.addEventListener("click",()=>{
-  if(fsAsked||window.pywebview)return;fsAsked=true;
-  if(!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});
-},{once:true});
+/* (เอาออก) ไม่เข้าเต็มจอเองตอนคลิกครั้งแรก — ใช้หน้าต่างปกติมีแถบชื่อ */
 addEventListener("resize",()=>{});
 document.addEventListener("keydown",e=>{
   if(e.ctrlKey&&e.key.toLowerCase()==="k"){e.preventDefault();
@@ -7666,6 +7690,7 @@ function showReadCheck(){
     if(m.cover==="ready"){ready=true;queue.splice(0).forEach(x=>ifr.contentWindow.postMessage(x,"*"));}
     if(m.cover==="filled")toast(`ใส่รายการรีด ${m.n} แถวลงปกแผนแล้ว · ตรวจก่อนให้ PF ยืนยัน`);
     if(m.cover==="skip")toast("ปกแผนวันนี้มีรายการอยู่แล้ว เลยไม่ทับ · กด “ดึงจากแผน” ในหน้าปกถ้าต้องการใส่ใหม่");
+    if(m.cover==="state")window.dispatchEvent(new CustomEvent("cover:state",{detail:m}));
     if(m.cover==="state"||m.cover==="printed"){const f=waiters[m.cover];waiters[m.cover]=null;if(f)f(m);}
     if(m.cover==="ctrlp"){if(window.HRMPRINT)HRMPRINT.dialog();}});
   const waiters={};const waitFor=(k,ms)=>new Promise(r=>{waiters[k]=r;if(ms)setTimeout(()=>{if(waiters[k]===r){waiters[k]=null;r(null);}},ms);});
@@ -7799,7 +7824,7 @@ function showReadCheck(){
     try{const fs=fsOn(),pk=(fs?"F|":"L|")+FILENAME+"|"+RAW.byteLength;
       if(fs){if(pk!==lastPdf){await put(PN,RAW.slice(0));lastPdf=pk;}await put(JN,JSON.stringify(m));}
       else{if(pk!==lastPdf){await idbW("readwrite",st=>st.put(RAW.slice(0),"wipPdf"));lastPdf=pk;}await idbW("readwrite",st=>st.put({meta:m},"wip"));}
-      lastJ=j;return fs?"folder":"local";}
+      lastJ=j;const res=fs?"folder":"local";window.dispatchEvent(new CustomEvent("wip:saved",{detail:{where:res,at:Date.now()}}));return res;}
     catch(e){return "error";}finally{saving=false;}}
   async function readWip(){
     if(fsOn()){const t=await get(JN);if(!t)return null;return {meta:JSON.parse(t),pdf:()=>get(PN,true),where:"โฟลเดอร์กลาง"};}
@@ -7933,6 +7958,40 @@ function showReadCheck(){
     else toast("บันทึกลงไดรฟ์กลางไม่ได้ · เช็กว่าต่อไดรฟ์กลางได้ แล้วลองใหม่","dan");}
   saveWork=saveNow;
   const b=$("#btnSaveWork");if(b){b.onclick=saveNow;b.title="บันทึกแผน (Ctrl+S) · ลงไดรฟ์กลาง\nShift+คลิก = ส่งออกไฟล์ .json สำรอง";b.setAttribute("aria-label","บันทึกแผน");}
+})();
+
+/* ==================== รอบ 33: หัวโปรแกรม — สถานะงาน (บันทึก/PF) · เมนูมุมมอง · โลโก้ UACJ ==================== */
+(function r33(){
+  const hd=document.querySelector("header");if(!hd)return;
+  const logo=hd.querySelector("img.logo"),fav=document.querySelector('link[rel=icon]');if(logo&&fav){logo.src=fav.href;logo.alt="HRM ROLLING PLAN";}
+  // เมนูมุมมอง: รวมปุ่มที่ใช้นานๆ ครั้ง
+  const LB={btnBg:"ความเข้มพื้นหลัง",btnAnim:"โหมดเครื่องช้า",btnDark:"โหมดมืด / สว่าง",btnInstall:"ติดตั้งเป็นแอป",btnHelp:"วิธีใช้",btnFull:"เต็มจอ"};
+  const wrap=document.createElement("div");wrap.id="hdMore";
+  wrap.innerHTML=`<button class="hbtn icon" id="btnMore" aria-haspopup="menu" aria-expanded="false" title="มุมมองและตัวช่วย"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button><div id="hdMenu" role="menu"></div>`;
+  const menu=wrap.querySelector("#hdMenu"),more=wrap.querySelector("#btnMore");
+  const av=document.getElementById("meAv");hd.insertBefore(wrap,av||null);
+  Object.keys(LB).forEach(id=>{const b=document.getElementById(id);if(!b)return;b.setAttribute("data-lb",LB[id]);b.setAttribute("role","menuitem");menu.appendChild(b);});
+  const shut=()=>{menu.classList.remove("on");more.setAttribute("aria-expanded","false");};
+  more.onclick=e=>{e.stopPropagation();const on=!menu.classList.contains("on");menu.classList.toggle("on",on);more.setAttribute("aria-expanded",on);};
+  document.addEventListener("click",e=>{if(!wrap.contains(e.target))shut();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape")shut();});
+  menu.addEventListener("click",e=>{if(e.target.closest(".hbtn"))setTimeout(shut,120);});
+  // สถานะงาน
+  const tools=hd.querySelector(".hdTools"),sp=tools&&tools.querySelector(".sp");
+  const st=document.createElement("div");st.id="hdStat";st.setAttribute("aria-live","polite");
+  st.innerHTML=`<span class="st save" id="stSave"><i></i><span>ยังไม่ได้บันทึก</span></span><button class="st" id="stPF" title="เปิดปกแผน"><i></i><span>ปกแผน</span></button>`;
+  if(sp)sp.replaceWith(st);else hd.appendChild(st);
+  const p2=n=>String(n).padStart(2,"0"),hm=t=>{const d=new Date(t);return `${p2(d.getHours())}:${p2(d.getMinutes())}`;};
+  const sv=st.querySelector("#stSave"),pf=st.querySelector("#stPF");
+  window.addEventListener("wip:saved",e=>{const d=e.detail;sv.className="st save "+(d.where==="folder"?"ok":"wait");
+    sv.innerHTML=`<i></i><span>บันทึกแล้ว ${hm(d.at)} น.</span><small>${d.where==="folder"?"ไดรฟ์กลาง":"เฉพาะเครื่องนี้"}</small>`;});
+  window.addEventListener("cover:state",e=>{const s=e.detail||{};
+    if(!s.rows){pf.className="st";pf.innerHTML=`<i></i><span>ปกแผนยังไม่มีรายการ</span>`;return;}
+    if(!s.pf){pf.className="st wait";pf.innerHTML=`<i></i><span>PF รอยืนยัน</span><small>${s.rows} รายการ</small>`;return;}
+    pf.className="st ok ready";pf.innerHTML=`<i></i><span>PF ยืนยันแล้ว · พร้อมพิมพ์</span><small>${String(s.pf).replace(/[<&]/g,"")}</small>`;});
+  pf.onclick=()=>{if(window.COVER)COVER.open();};
+  const ask=()=>{if(document.hidden||!window.COVER)return;if(!document.querySelector("#coverView"))return;COVER.post({askState:1});};
+  setInterval(ask,4000);setTimeout(ask,1500);
 })();
 </script>
 </body>
