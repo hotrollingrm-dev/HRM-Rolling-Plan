@@ -7674,8 +7674,9 @@ function showReadCheck(){
         "if(-not $edge){foreach($p in @(\"${env:ProgramFiles(x86)}\\Microsoft\\Edge\\Application\\msedge.exe\",\"$env:ProgramFiles\\Microsoft\\Edge\\Application\\msedge.exe\")){if(Test-Path $p){$edge=$p;break}}}",
         "if(-not $edge){Write-Host 'ไม่พบ Microsoft Edge';exit 1}",
         "$sh=New-Object -ComObject WScript.Shell",
-        "foreach($d in @([Environment]::GetFolderPath('Desktop'),(Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))){$l=$sh.CreateShortcut((Join-Path $d 'HRM ROLLING PLAN.lnk'));$l.TargetPath=$edge;$l.Arguments='--app=\"'+$url+'\" --start-maximized';$l.WorkingDirectory=(Split-Path -Parent $edge);$l.IconLocation=$ico+',0';$l.Description='HRM ROLLING PLAN';$l.Save()}",
-        "try{$fp=([Uri]$url).LocalPath;$fd=Split-Path -Parent $fp;$si=Join-Path $fd 'HRM_Rolling_plan.ico';if(-not (Test-Path $si)){Copy-Item $ico $si -Force};$l=$sh.CreateShortcut((Join-Path $fd 'HRM ROLLING PLAN.lnk'));$l.TargetPath=$edge;$l.Arguments='--app=\"'+$url+'\" --start-maximized';$l.WorkingDirectory=(Split-Path -Parent $edge);$l.IconLocation=$si+',0';$l.Description='HRM ROLLING PLAN';$l.Save();Write-Host '  สร้างไอคอนโปรแกรมในโฟลเดอร์เดียวกับไฟล์แล้ว'}catch{Write-Host '  (สร้างไอคอนในโฟลเดอร์ไฟล์ไม่ได้ ข้ามไป)'}",
+        "$wsz='';try{Add-Type -AssemblyName System.Windows.Forms;$wa=[System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea;$wsz=' --window-position='+$wa.X+','+$wa.Y+' --window-size='+$wa.Width+','+$wa.Height}catch{}",
+        "foreach($d in @([Environment]::GetFolderPath('Desktop'),(Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs'))){$l=$sh.CreateShortcut((Join-Path $d 'HRM ROLLING PLAN.lnk'));$l.TargetPath=$edge;$l.Arguments='--app=\"'+$url+'\" --start-maximized'+$wsz;$l.WorkingDirectory=(Split-Path -Parent $edge);$l.IconLocation=$ico+',0';$l.Description='HRM ROLLING PLAN';$l.Save()}",
+        "try{$fp=([Uri]$url).LocalPath;$fd=Split-Path -Parent $fp;$si=Join-Path $fd 'HRM_Rolling_plan.ico';if(-not (Test-Path $si)){Copy-Item $ico $si -Force};$l=$sh.CreateShortcut((Join-Path $fd 'HRM ROLLING PLAN.lnk'));$l.TargetPath=$edge;$l.Arguments='--app=\"'+$url+'\" --start-maximized'+$wsz;$l.WorkingDirectory=(Split-Path -Parent $edge);$l.IconLocation=$si+',0';$l.Description='HRM ROLLING PLAN';$l.Save();Write-Host '  สร้างไอคอนโปรแกรมในโฟลเดอร์เดียวกับไฟล์แล้ว'}catch{Write-Host '  (สร้างไอคอนในโฟลเดอร์ไฟล์ไม่ได้ ข้ามไป)'}",
         "Write-Host '  สร้างไอคอน HRM ROLLING PLAN บน Desktop แล้ว';Start-Process $edge -ArgumentList ('--app=\"'+$url+'\"','--start-maximized');exit 0"];
       const bat=["@echo off","chcp 65001 >nul","title HRM ROLLING PLAN - สร้างไอคอน",
         "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$t=[IO.File]::ReadAllText('%~f0',[Text.Encoding]::UTF8);$i=$t.IndexOf('#PS#'+'START');iex $t.Substring($i)\"",
@@ -7830,6 +7831,15 @@ function showReadCheck(){
   const pb=$("#btnPrint");if(pb){pb.onclick=dialog;pb.title="พิมพ์ปกแผน + แผนการรีด (Ctrl+P)";}
   document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="p"){e.preventDefault();e.stopPropagation();
     const g=document.getElementById("roleGate");if(g&&g.classList.contains("on")){const pb2=g.querySelector("[data-print]");if(pb2)pb2.click();return;}dialog();}},true);
+})();
+
+/* ==================== รอบ 28: หน้าต่างโปรแกรม (เปิดจากไอคอน) ขยายเต็มจอตอนเปิด ==================== */
+(function r28(){
+  const appWin=!(window.toolbar&&window.toolbar.visible)||matchMedia("(display-mode: standalone)").matches;
+  if(!appWin)return;
+  const fit=()=>{try{const L=screen.availLeft||0,T=screen.availTop||0,w=screen.availWidth,h=screen.availHeight;
+    if(Math.abs(outerWidth-w)>6||Math.abs(outerHeight-h)>6||Math.abs(screenX-L)>6||Math.abs(screenY-T)>6){moveTo(L,T);resizeTo(w,h);}}catch(e){}};
+  fit();setTimeout(fit,250);setTimeout(fit,1000);   // เฉพาะตอนเปิด หลังจากนั้นย่อ/ขยายเองได้ตามปกติ
 })();
 </script>
 </body>
