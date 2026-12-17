@@ -6625,7 +6625,7 @@ document.addEventListener("keydown",e=>{
   if(e.ctrlKey&&k==="k"){e.preventDefault();$("#twiSearch").focus();$("#twiSearch").select();}
   else if(e.ctrlKey&&k==="z"){e.preventDefault();$("#undo").click();}
   else if(e.ctrlKey&&k==="y"){e.preventDefault();$("#redo").click();}
-  else if(e.ctrlKey&&k==="s"){e.preventDefault();exportPDF();}
+  else if(e.ctrlKey&&k==="s"){e.preventDefault();if(!(window.COVER&&COVER.isOpen()))saveWork(e);}
   else if(e.ctrlKey&&k==="d"){e.preventDefault();dupSel();}
   else if(e.key.startsWith("Arrow")&&SELS.length){
     e.preventDefault();
@@ -7792,14 +7792,15 @@ function showReadCheck(){
   function meta(){return {app:"HRM ROLLING PLAN",file:FILENAME,np:NPAGES,size:RAW?RAW.byteLength:0,objs:OBJS,seq:SQ,style:S,ts:Date.now()};}
   // บันทึก: โฟลเดอร์กลาง (ถ้าเชื่อมไว้) ไม่งั้นเก็บในเครื่อง · PDF เขียนครั้งเดียวต่อไฟล์ ข้อมูลบนแผนเขียนเมื่อมีการเปลี่ยน
   async function save(force){
-    if(saving||!PDFDOC||!RAW||!FILENAME)return;
-    const m=meta(),j=JSON.stringify([m.file,m.size,m.objs,m.seq,m.style]);if(!force&&j===lastJ)return;
+    if(!PDFDOC||!RAW||!FILENAME)return "nofile";
+    if(saving){if(!force)return "busy";while(saving)await new Promise(r=>setTimeout(r,120));}
+    const m=meta(),j=JSON.stringify([m.file,m.size,m.objs,m.seq,m.style]);if(!force&&j===lastJ)return "same";
     saving=true;
     try{const fs=fsOn(),pk=(fs?"F|":"L|")+FILENAME+"|"+RAW.byteLength;
       if(fs){if(pk!==lastPdf){await put(PN,RAW.slice(0));lastPdf=pk;}await put(JN,JSON.stringify(m));}
       else{if(pk!==lastPdf){await idbW("readwrite",st=>st.put(RAW.slice(0),"wipPdf"));lastPdf=pk;}await idbW("readwrite",st=>st.put({meta:m},"wip"));}
-      lastJ=j;}
-    catch(e){}finally{saving=false;}}
+      lastJ=j;return fs?"folder":"local";}
+    catch(e){return "error";}finally{saving=false;}}
   async function readWip(){
     if(fsOn()){const t=await get(JN);if(!t)return null;return {meta:JSON.parse(t),pdf:()=>get(PN,true),where:"โฟลเดอร์กลาง"};}
     const r=await idbW("readonly",st=>st.get("wip"));if(!r||!r.meta)return null;
@@ -7916,6 +7917,22 @@ function showReadCheck(){
   const fit=()=>{try{const L=screen.availLeft||0,T=screen.availTop||0,w=screen.availWidth,h=screen.availHeight;
     if(Math.abs(outerWidth-w)>6||Math.abs(outerHeight-h)>6||Math.abs(screenX-L)>6||Math.abs(screenY-T)>6){moveTo(L,T);resizeTo(w,h);}}catch(e){}};
   fit();setTimeout(fit,250);setTimeout(fit,1000);   // เฉพาะตอนเปิด หลังจากนั้นย่อ/ขยายเองได้ตามปกติ
+})();
+
+/* ==================== รอบ 32: ปุ่มบันทึก / Ctrl+S = บันทึกแผนลงไดรฟ์กลาง (ไม่ต้องเซฟไฟล์ .json) ==================== */
+(function r32(){
+  const legacy=saveWork;                       // ส่งออกไฟล์ .json แบบเดิม (Shift+คลิก)
+  const p2=n=>String(n).padStart(2,"0");
+  async function saveNow(e){
+    if(e&&e.shiftKey)return legacy();
+    if(!window.wipSave)return legacy();
+    const r=await window.wipSave(true),t=new Date(),hm=`${p2(t.getHours())}:${p2(t.getMinutes())}`;
+    if(r==="folder")toast(`บันทึกแผนลงไดรฟ์กลางแล้ว · ${hm} น. · RM/FM และ PF เปิดต่อได้ทุกเครื่อง`);
+    else if(r==="local")toast(`บันทึกแผนไว้ในเครื่องนี้แล้ว · ${hm} น. · ยังไม่ได้เชื่อมโฟลเดอร์กลาง`,"warn");
+    else if(r==="nofile")toast("ยังไม่ได้เปิดไฟล์แผน · เปิดไฟล์ PDF ก่อน","warn");
+    else toast("บันทึกลงไดรฟ์กลางไม่ได้ · เช็กว่าต่อไดรฟ์กลางได้ แล้วลองใหม่","dan");}
+  saveWork=saveNow;
+  const b=$("#btnSaveWork");if(b){b.onclick=saveNow;b.title="บันทึกแผน (Ctrl+S) · ลงไดรฟ์กลาง\nShift+คลิก = ส่งออกไฟล์ .json สำรอง";b.setAttribute("aria-label","บันทึกแผน");}
 })();
 </script>
 </body>
