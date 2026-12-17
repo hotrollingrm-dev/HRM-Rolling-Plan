@@ -7558,6 +7558,33 @@ function showReadCheck(){
       parent.postMessage({cover:"filled",n:p.rows.length},"*");});}
     var st=document.createElement("style");st.textContent=".paper.hrmPlan{padding:0!important;display:grid!important;place-items:center;background:#fff!important}.paper.hrmPlan::before,.paper.hrmPlan::after{display:none!important}.paper.hrmPlan img{width:100%;height:100%;object-fit:contain;display:block}";
     document.head.appendChild(st);
+    /* แยกเตาในตารางแผนการรีด: แถบสี + ป้ายเตา + เส้นคั่นกลุ่ม (สีอิงธีมปก) */
+    var fz=document.createElement("style");fz.textContent=[
+      ".paper tr[data-fz]{--fz:var(--n,#103e80)}",
+      ".paper tr[data-fz='2']{--fz:#0b8a6a;--fz:color-mix(in oklab,var(--b,#2196f3) 45%,#0b8f6a)}",
+      ".paper tr[data-fz='3']{--fz:#c2541a;--fz:color-mix(in oklab,var(--n,#103e80) 22%,#d9531a)}",
+      ".paper tr[data-fz] td{background:#f4f7fb!important;background:color-mix(in srgb,var(--fz) 8%,#fff)!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
+      ".paper tr[data-fz] td:first-child{box-shadow:inset 7px 0 0 var(--fz)!important;padding-left:14px!important}",
+      ".paper tr.fzStart td{border-top:2.4px solid var(--fz)!important}",
+      ".paper tr.fzEnd td{border-bottom:2.4px solid var(--fz)!important}",
+      ".paper .fzPill{display:inline-block;min-width:3.4em;padding:1px 10px;border-radius:999px;background:var(--fz);color:#fff!important;font-weight:700;text-align:center;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
+      ".paper .fzSum{display:block;font-size:.72em;font-weight:700;color:var(--fz);margin-top:2px;white-space:nowrap}"
+    ].join("");document.head.appendChild(fz);
+    function fzKey(t){var m=String(t||"").match(/([1-9])\s*PF/i)||String(t||"").trim().match(/^([1-9])$/);return m?m[1]:"";}
+    function decorateFurnace(root){[].slice.call((root||document).querySelectorAll(".paper table")).forEach(function(tb){
+      var hs=[].slice.call(tb.querySelectorAll("thead th"));var fi=-1,qi=-1;
+      hs.forEach(function(h,i){var t=h.textContent.trim();if(fi<0&&/^เตา/.test(t))fi=i;if(qi<0&&/จำนวน/.test(t))qi=i;});
+      if(fi<0)return;
+      var rows=[].slice.call(tb.querySelectorAll("tbody tr")),prev=null,groups=[];
+      rows.forEach(function(r){var c=r.children[fi];if(!c)return;var k=fzKey(c.textContent);
+        if(!k){prev=null;return;}
+        r.setAttribute("data-fz",k);
+        if(!prev||prev.k!==k){prev={k:k,rows:[],sum:0};groups.push(prev);r.classList.add("fzStart");}
+        prev.rows.push(r);var q=qi>=0&&r.children[qi]?parseInt(r.children[qi].textContent,10):0;if(q>0)prev.sum+=q;
+        if(!c.querySelector(".fzPill")){var sp=c.querySelector(".stay")||c;sp.innerHTML='<span class="fzPill">'+k+'PF</span>';}});
+      groups.forEach(function(g){g.rows[g.rows.length-1].classList.add("fzEnd");
+        if(g.rows.length>1&&g.sum>0){var c=g.rows[0].children[fi];if(c&&!c.querySelector(".fzSum")){var e=document.createElement("span");e.className="fzSum";e.textContent="รวม "+g.sum+" แท่ง";c.appendChild(e);}}});});}
+    if(typeof renderPaper==="function"){var _rp=renderPaper;renderPaper=function(){var r=_rp.apply(this,arguments);try{decorateFurnace(document.getElementById("pages"));}catch(x){}return r;};}
     function printAll(m){when(function(){
       var area=document.getElementById("pages"),proof=document.getElementById("proof");
       try{setPaper(m.paper);}catch(x){}
