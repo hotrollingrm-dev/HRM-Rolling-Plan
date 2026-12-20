@@ -7528,12 +7528,13 @@ function showReadCheck(){
   tabs.insertAdjacentHTML("beforeend",`<button id="cvTab" class="cvTab" title="ปกแผนการรีด (หน้าปก/ส่งมอบงาน)" aria-label="ปกแผนการรีด">
     <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/></svg><span>ปกแผน</span></button>`);
   // ข้อมูลปกใช้ร่วมกันทุกเครื่อง เมื่อเปิดผ่านเว็บ (Vercel) · เปิดเป็นไฟล์ในเครื่อง = เก็บในเครื่องนี้
-  const SHARED=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.|\[::1\])/.test(location.hostname);
+  // ออฟไลน์ล้วน: ทุกเครื่องเก็บข้อมูลของตัวเอง ไม่ใช้ข้อมูลกลาง/ออนไลน์
+  const SHARED=false;
   const TEAMKEY="BWbqnMgmY130LhKcVThdzcpa";
   if(SHARED)try{sessionStorage.setItem("access",TEAMKEY);}catch(e){}
   let box=null,ifr=null,ready=false,role="rm",queue=[];
   // ---- โฟลเดอร์กลาง (เปิดเป็นไฟล์จากไดรฟ์แชร์): ข้อมูลปกเก็บเป็นไฟล์ JSON ในโฟลเดอร์ที่เลือก
-  const CANFOLDER=!SHARED&&typeof window.showDirectoryPicker==="function";
+  const CANFOLDER=false;
   const FSFILE="HRM_ปกแผน_ข้อมูลกลาง.json";
   let DIR=null,FOLDER=false,fsChain=Promise.resolve();
   function idb(mode,fn){return new Promise((res,rej)=>{const q=indexedDB.open("hrm-shared",1);q.onupgradeneeded=()=>q.result.createObjectStore("h");
@@ -7759,7 +7760,9 @@ function showReadCheck(){
     if(role==="pf"){open();post({coverRole:"pf"});}
     else{build();post({coverRole:"rm"});if(window.meIntro)window.meIntro();if(window.afterRM)window.afterRM();}});
   window.showChooser=showChooser;
-  ch.classList.add("on");
+  // เปิดโปรแกรม → เข้าหน้าทำแผนเลย (ไม่มีหน้าเลือกส่วนงาน)
+  role="rm";build();post({coverRole:"rm"});
+  setTimeout(()=>{if(window.meIntro)window.meIntro();if(window.afterRM)window.afterRM();},0);
   // ---- ไอคอนโปรแกรม: เปิด html ในเบราว์เซอร์ปกติ → ให้ดาวน์โหลดตัวสร้างทางลัด (หน้าต่างแอป ไม่มีแถบที่อยู่ + ไอคอน UACJ)
   const plainWin=location.protocol==="file:"&&window.toolbar&&window.toolbar.visible;
   if(plainWin){const card=ch.querySelector(".rgCard");card.insertAdjacentHTML("beforeend",`<div class="rgApp"><img alt="" src="${document.querySelector('link[rel=icon]').href}">
@@ -7953,11 +7956,11 @@ function showReadCheck(){
     if(!window.wipSave)return legacy();
     const r=await window.wipSave(true),t=new Date(),hm=`${p2(t.getHours())}:${p2(t.getMinutes())}`;
     if(r==="folder")toast(`บันทึกแผนลงไดรฟ์กลางแล้ว · ${hm} น. · RM/FM และ PF เปิดต่อได้ทุกเครื่อง`);
-    else if(r==="local")toast(`บันทึกแผนไว้ในเครื่องนี้แล้ว · ${hm} น. · ยังไม่ได้เชื่อมโฟลเดอร์กลาง`,"warn");
+    else if(r==="local")toast(`บันทึกแผนแล้ว · ${hm} น. · ปิดแล้วเปิดใหม่ทำต่อได้`);
     else if(r==="nofile")toast("ยังไม่ได้เปิดไฟล์แผน · เปิดไฟล์ PDF ก่อน","warn");
-    else toast("บันทึกลงไดรฟ์กลางไม่ได้ · เช็กว่าต่อไดรฟ์กลางได้ แล้วลองใหม่","dan");}
+    else toast("บันทึกไม่ได้ · ลองใหม่อีกครั้ง","dan");}
   saveWork=saveNow;
-  const b=$("#btnSaveWork");if(b){b.onclick=saveNow;b.title="บันทึกแผน (Ctrl+S) · ลงไดรฟ์กลาง\nShift+คลิก = ส่งออกไฟล์ .json สำรอง";b.setAttribute("aria-label","บันทึกแผน");}
+  const b=$("#btnSaveWork");if(b){b.onclick=saveNow;b.title="บันทึกแผน (Ctrl+S)\nShift+คลิก = ส่งออกไฟล์ .json สำรอง";b.setAttribute("aria-label","บันทึกแผน");}
 })();
 
 /* ==================== รอบ 33: หัวโปรแกรม — สถานะงาน (บันทึก/PF) · เมนูมุมมอง · โลโก้ UACJ ==================== */
@@ -7971,6 +7974,8 @@ function showReadCheck(){
   const menu=wrap.querySelector("#hdMenu"),more=wrap.querySelector("#btnMore");
   const av=document.getElementById("meAv");hd.insertBefore(wrap,av||null);
   Object.keys(LB).forEach(id=>{const b=document.getElementById(id);if(!b)return;b.setAttribute("data-lb",LB[id]);b.setAttribute("role","menuitem");menu.appendChild(b);});
+  if(document.getElementById("rgMk")){const mk=document.createElement("button");mk.className="hbtn";mk.setAttribute("role","menuitem");mk.setAttribute("data-lb","สร้างไอคอนโปรแกรม");
+    mk.innerHTML='<svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';mk.onclick=()=>document.getElementById("rgMk").click();menu.appendChild(mk);}
   const shut=()=>{menu.classList.remove("on");more.setAttribute("aria-expanded","false");};
   more.onclick=e=>{e.stopPropagation();const on=!menu.classList.contains("on");menu.classList.toggle("on",on);more.setAttribute("aria-expanded",on);};
   document.addEventListener("click",e=>{if(!wrap.contains(e.target))shut();});
@@ -7983,8 +7988,8 @@ function showReadCheck(){
   if(sp)sp.replaceWith(st);else hd.appendChild(st);
   const p2=n=>String(n).padStart(2,"0"),hm=t=>{const d=new Date(t);return `${p2(d.getHours())}:${p2(d.getMinutes())}`;};
   const sv=st.querySelector("#stSave"),pf=st.querySelector("#stPF");
-  window.addEventListener("wip:saved",e=>{const d=e.detail;sv.className="st save "+(d.where==="folder"?"ok":"wait");
-    sv.innerHTML=`<i></i><span>บันทึกแล้ว ${hm(d.at)} น.</span><small>${d.where==="folder"?"ไดรฟ์กลาง":"เฉพาะเครื่องนี้"}</small>`;});
+  window.addEventListener("wip:saved",e=>{const d=e.detail;sv.className="st save ok";
+    sv.innerHTML=`<i></i><span>บันทึกแล้ว ${hm(d.at)} น.</span>`;});
   window.addEventListener("cover:state",e=>{const s=e.detail||{};
     if(!s.rows){pf.className="st";pf.innerHTML=`<i></i><span>ปกแผนยังไม่มีรายการ</span>`;return;}
     if(!s.pf){pf.className="st wait";pf.innerHTML=`<i></i><span>PF รอยืนยัน</span><small>${s.rows} รายการ</small>`;return;}
