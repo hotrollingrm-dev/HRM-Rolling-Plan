@@ -40,6 +40,7 @@ html,body{margin:0;height:100%;background:#E6DFE4}
  v.addEventListener("ended",function(){bye(550);});
  v.addEventListener("error",function(){bye(200);});
  var p=v.play();if(p&&p.catch)p.catch(function(){bye(300);});
+ sp.addEventListener("pointerdown",function(){bye(250);});addEventListener("keydown",function k(){removeEventListener("keydown",k);bye(250);}); // รอบ 39: คลิก/กดปุ่มใดก็ได้เพื่อข้าม
  setTimeout(function(){bye(450);},6500);   // กันค้าง: ถ้าเล่นไม่ได้ด้วยเหตุใดก็ตาม
 })();
 </script>
@@ -6415,7 +6416,7 @@ async function pickPDF(){
 function updateSaveBtn(){
   const b=$("#btnOverwrite");if(!b)return;
   const ok=!!(FILEHANDLE||FILEPATH);
-  b.style.opacity=ok?"":"0.55";
+  b.style.opacity=ok?"":"0.55";b.classList.toggle("r39off",!ok);{const pw=document.querySelector('#stepSave [data-p="#btnOverwrite"]');if(pw)pw.classList.toggle("r39off",!ok);} // รอบ 39: ใช้ไม่ได้ก็ซ่อน
   b.title=ok?"เขียนทับไฟล์ PDF ต้นฉบับ":"ไฟล์นี้เปิดมาแบบไม่รู้ที่อยู่ ใช้ปุ่ม บันทึกเป็น… แทน";
 }
 async function saveOverwrite(){
@@ -6815,8 +6816,8 @@ $("#sqLinerRow").style.display=SQ.sepLiner?"":"none";
   const STEPS=[
     {n:1,t:"เปิดแผนการรีด",els:["#fileCard","#planInfo"]},
     {n:2,t:"รายการ TWI",els:["#xlCard","#sumCard","#paneTwi","#cardMgr"]},
-    {n:3,t:"ใส่เลขลำดับการรีด",els:["#sqRun","#seqCard"]},
-    {n:4,t:"วาง TWI",els:["#autoRun","#linerRun"]},
+    {n:3,t:"ใส่เลขลำดับการรีด",els:["#sqRun","#seqCard","#linerRun"]},
+    {n:4,t:"วาง TWI",els:["#autoRun"]},
     {n:5,t:"ตรวจ & บันทึก",els:["#checkRun","#stepSave","#cardBg"]}];
   const nav=document.createElement("nav");nav.id="stepNav";nav.setAttribute("aria-label","ขั้นตอนทำแผน");
   nav.innerHTML=STEPS.map(s=>`<section class="stp" data-n="${s.n}">
@@ -6897,7 +6898,7 @@ $("#sqLinerRow").style.display=SQ.sepLiner?"":"none";
   drawMode();
 
   let active=0;const done={};
-  const open=n=>{active=n;
+  const open=n=>{if(n===4)n=5;active=n;
     document.querySelectorAll("#stepDots button").forEach(b=>b.classList.toggle("on",+b.dataset.n===n));
     nav.querySelectorAll(".stp").forEach(sec=>{const on=+sec.dataset.n===n;sec.classList.toggle("on",on);
       sec.querySelector(".stpHd").setAttribute("aria-expanded",on);sec.querySelector(".stpBody").hidden=!on;});
@@ -6920,8 +6921,7 @@ $("#sqLinerRow").style.display=SQ.sepLiner?"":"none";
   const tick=()=>{const st=status();
     for(const n in st){const sec=nav.querySelector(`.stp[data-n="${n}"]`);if(!sec)continue;
       sec.classList.toggle("done",st[n][0]);const db=document.querySelector(`#stepDots [data-n="${n}"]`);if(db)db.classList.toggle("done",st[n][0]);const sub=sec.querySelector("[data-sub]");if(sub.textContent!==st[n][1])sub.textContent=st[n][1];
-      if(!first&&st[n][0]&&!done[n]&&active===+n&&+n<5){
-        const nx=(MODE==="manual"&&+n===3)?2:([2,3,4,5].find(k=>k>+n&&!st[k][0])||5);open(nx);}
+      if(!first&&st[n][0]&&!done[n]&&active===+n&&+n===1)open(2); // รอบ 39: เปิดแผนเสร็จ → ไปเลือก/วาง TWI · นำเข้าเสร็จแล้วอยู่ขั้น 2 ต่อ
       done[n]=st[n][0];}
     if(first){first=false;open([1,2,3,4].find(k=>!st[k][0])||5);}
     const ow=$("#btnOverwrite"),pw=sv.querySelector('[data-p="#btnOverwrite"]');if(ow&&pw)pw.disabled=ow.disabled;
@@ -7713,7 +7713,8 @@ function showReadCheck(){
     try{const jb=Uint8Array.from(atob(document.getElementById("lib-jx").textContent.trim()),c=>c.charCodeAt(0));
       const jtxt=await new Response(new Blob([jb]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
       JXPART='<script>window.JX='+jtxt.replace(/<\//g,"<\\/")+';<\/script><script>'+JXJS+'<\/script>';}catch(e){JXPART="";}
-    const i=html.lastIndexOf("</body>");return html.slice(0,i)+JXPART+BRIDGE+html.slice(i);}
+    const i=html.lastIndexOf("</body>");return html.slice(0,i)+JXPART+R39C+BRIDGE+html.slice(i);}
+  const R39C="<script>/* รอบ 39: ปกแบบออฟไลน์ — เอาปุ่มบันทึกซ้ำ/สถานะ PF/ข้อความเครื่องกลางออก */\n(function(){var st=document.createElement(\"style\");st.textContent=\"#save,#confirmed{display:none!important}\";document.head.appendChild(st);\n function fix(){var w=document.getElementById(\"where\");if(w)w.textContent=\"บันทึกอัตโนมัติในเครื่องนี้ทุกครั้งที่แก้\";\n  var c=document.querySelector(\"#chooseAgain span\");if(c)c.textContent=\"ดูไกด์\";\n  var s=document.getElementById(\"status\");if(s&&typeof ask===\"function\")s.onclick=function(){ask(\"การจัดเก็บข้อมูล\",\"ปกแผนบันทึกอัตโนมัติในเครื่องนี้ทุกครั้งที่แก้ไข ไม่ต้องกดบันทึก\",[\"ปิด\"]);};}\n fix();setTimeout(fix,300);setTimeout(fix,1500);})();<\/script>";
   let JXPART="";
   const JXJS="/* \u0e1b\u0e01\u0e41\u0e1c\u0e19\u0e41\u0e1a\u0e1a\u0e43\u0e2b\u0e21\u0e48 30 \u0e41\u0e1a\u0e1a (21\u201350) \u00b7 \u0e40\u0e15\u0e34\u0e21\u0e02\u0e49\u0e2d\u0e21\u0e39\u0e25\u0e08\u0e32\u0e01\u0e1b\u0e01\u0e25\u0e07\u0e41\u0e21\u0e48\u0e41\u0e1a\u0e1a */\n(function(){\n  if(!window.JX||typeof themes===\"undefined\")return;\n  // \u0e1f\u0e2d\u0e19\u0e15\u0e4c\u0e15\u0e49\u0e2d\u0e07\u0e1b\u0e23\u0e30\u0e01\u0e32\u0e28\u0e17\u0e35\u0e48\u0e40\u0e2d\u0e01\u0e2a\u0e32\u0e23\u0e2b\u0e25\u0e31\u0e01 \u00b7 \u0e2a\u0e44\u0e15\u0e25\u0e4c\u0e02\u0e2d\u0e07\u0e41\u0e1a\u0e1a\u0e43\u0e2b\u0e21\u0e48\u0e2d\u0e22\u0e39\u0e48\u0e43\u0e19 Shadow DOM \u0e41\u0e22\u0e01\u0e02\u0e32\u0e14\u0e08\u0e32\u0e01\u0e2a\u0e44\u0e15\u0e25\u0e4c\u0e1b\u0e01\u0e40\u0e14\u0e34\u0e21\n  var st=document.createElement(\"style\");st.id=\"jxFonts\";\n  st.textContent=JX.fonts+\".paper.jxh{padding:0!important;border:0!important;background:transparent!important;width:1120px;height:790px;overflow:hidden;position:relative}\";\n  document.head.appendChild(st);\n  var SHEET=null,EXTRA=\":host{display:block;font:15px/1.48 'JxThai',Tahoma,Arial,sans-serif;color:#102138;-webkit-print-color-adjust:exact;print-color-adjust:exact}[data-hint]:empty::before{content:attr(data-hint);color:#9aa6b8}\";\n  function sheet(){if(SHEET)return SHEET;var fz=document.getElementById(\"fzCss\");SHEET=new CSSStyleSheet();SHEET.replaceSync(JX.css+EXTRA+(fz?fz.textContent:\"\"));return SHEET;}\n  function host(k,rowIds,mono){var a=document.createElement(\"article\");a.className=\"paper jxh\";var sr=a.attachShadow({mode:\"open\"});sr.adoptedStyleSheets=[sheet()];\n    sr.innerHTML='<article class=\"paper '+JX.tpl[k-1].cls+(mono?\" mono\":\"\")+'\">'+fill(k,rowIds)+'<\/article>';\n    if(window.decorateFurnace)try{window.decorateFurnace(sr);}catch(e){}return a;}\n  var BASE=themes.length;                                  // 20\n  [].slice.call(document.querySelectorAll(\"b\")).forEach(function(b){if(b.textContent.trim()===BASE+\" \u0e41\u0e1a\u0e1a\")b.textContent=(BASE+JX.tpl.length)+\" \u0e41\u0e1a\u0e1a\";});\n  JX.tpl.forEach(function(t){themes.push(t.name);});\n  var sel=document.getElementById(\"style\");\n  if(sel&&sel.tagName===\"SELECT\"&&sel.options.length&&sel.options.length<=BASE){JX.tpl.forEach(function(t,i){var o=document.createElement(\"option\");o.value=BASE+i+1;o.textContent=String(BASE+i+1).padStart(2,\"0\")+\" \"+t.name;sel.appendChild(o);});}\n  function isJx(n){return +n>BASE;}\n  function lines(k){return String(d[k]||\"\").split(\"\\n\").map(function(s){return s.trim();}).filter(Boolean);}\n  function cellText(id,f){var k=\"r_\"+id+\"_\"+f,v=d[k]||\"\";var n=normalized(k,v);return n==null?v:n;}\n  function on(x){return x===true||x===\"true\";}\n  function setText(el,v){if(!el)return;el.textContent=v||\"\";}\n  function fill(k,rowIds){\n    var t=JX.tpl[k-1],box=document.createElement(\"div\");box.innerHTML=t.html;\n    var q=function(l){return box.querySelector('[aria-label=\"'+l+'\"]');};\n    // \u0e2b\u0e31\u0e27: \u0e27\u0e31\u0e19\u0e17\u0e35\u0e48\n    var dt=d.date?thaiDate(d.date):\"\";\n    setText(q(\"\u0e27\u0e31\u0e19\u0e17\u0e35\u0e48\u0e23\u0e35\u0e14\"),dt);\n    if(d.date){var p=dt.split(\" \");setText(q(\"\u0e27\u0e31\u0e19\u0e17\u0e35\u0e48\"),p[0]);setText(q(\"\u0e40\u0e14\u0e37\u0e2d\u0e19\u0e41\u0e25\u0e30\u0e1b\u0e35\"),p.slice(1).join(\" \"));}\n    var firstTime=\"\";rowIds.some(function(id){var v=cellText(id,\"time\");if(v){firstTime=v;return true;}return false;});\n    setText(q(\"\u0e04\u0e32\u0e14\u0e27\u0e48\u0e32\u0e40\u0e23\u0e34\u0e48\u0e21\u0e23\u0e35\u0e14\"),firstTime);\n    setText(q(\"Issued by (RM/FM)\"),d.issuer);setText(q(\"PF Issued by\"),d.pf);\n    setText(q(\"\u0e22\u0e2d\u0e14\u0e23\u0e35\u0e14\u0e23\u0e27\u0e21\"),ids(d).some(function(id){return d[\"r_\"+id+\"_qty\"];})?total():\"\");\n    // \u0e15\u0e31\u0e27\u0e40\u0e25\u0e37\u0e2d\u0e01\n    var chk=function(name,val,yes){var el=box.querySelector('input[name=\"'+name+'\"][value=\"'+val+'\"]');if(!el)return;if(yes)el.setAttribute(\"checked\",\"\");else el.removeAttribute(\"checked\");};\n    chk(\"shift\",\"day\",d.shift===\"\u0e40\u0e0a\u0e49\u0e32\");chk(\"shift\",\"night\",d.shift===\"\u0e14\u0e36\u0e01\");\n    chk(\"result\",\"yes\",d.result===\"yes\");chk(\"result\",\"no\",d.result===\"no\");\n    chk(\"expire\",\"yes\",on(d.expire));chk(\"separate\",\"yes\",on(d.separate));\n    if(d.result===\"no\"&&d.reason){var no=box.querySelector('input[name=\"result\"][value=\"no\"]');if(no&&no.parentNode){var s=document.createElement(\"span\");s.textContent=\" \u00b7 \"+d.reason;no.parentNode.after(s);}}\n    // \u0e15\u0e32\u0e23\u0e32\u0e07\u0e23\u0e35\u0e14\n    var F=[[\"\u0e1b\u0e23\u0e30\u0e40\u0e20\u0e17\u0e07\u0e32\u0e19\",\"work\"],[\"\u0e40\u0e15\u0e32\",\"furnace\"],[\"\u0e08\u0e33\u0e19\u0e27\u0e19\u0e41\u0e17\u0e48\u0e07\",\"qty\"],[\"Soaking \u0e40\u0e2a\u0e23\u0e47\u0e08 \u00b7 PF\",\"soak\"],[\"\u0e40\u0e23\u0e34\u0e48\u0e21\u0e23\u0e35\u0e14 \u00b7 PF\",\"time\"],[\"\u0e2b\u0e21\u0e32\u0e22\u0e40\u0e2b\u0e15\u0e38\",\"note\"]];\n    for(var i=1;q(\"\u0e1b\u0e23\u0e30\u0e40\u0e20\u0e17\u0e07\u0e32\u0e19 \"+i);i++){var id=rowIds[i-1];F.forEach(function(f){setText(q(f[0]+\" \"+i),id?cellText(id,f[1]):\"\");});}\n    // \u0e40\u0e2d\u0e01\u0e2a\u0e32\u0e23\u0e2d\u0e49\u0e32\u0e07\u0e2d\u0e34\u0e07: \u0e41\u0e16\u0e27 RM \u0e01\u0e48\u0e2d\u0e19 \u0e41\u0e25\u0e49\u0e27 FM (\u0e41\u0e16\u0e27\u0e17\u0e35\u0e48\u0e02\u0e36\u0e49\u0e19\u0e15\u0e49\u0e19\u0e14\u0e49\u0e27\u0e22 fmstart)\n    var refs=[].slice.call(box.querySelectorAll('[aria-label^=\"\u0e40\u0e2d\u0e01\u0e2a\u0e32\u0e23\u0e2d\u0e49\u0e32\u0e07\u0e2d\u0e34\u0e07 \"]'));\n    if(refs.length){var rm=lines(\"rm\"),fm=lines(\"fm\"),inFm=false;\n      refs.forEach(function(el){var row=el.closest(\".prefrow\");if(row&&row.classList.contains(\"fmstart\"))inFm=true;setText(el,(inFm?fm:rm).shift()||\"\");});}\n    // \u0e1c\u0e39\u0e49\u0e15\u0e34\u0e14\u0e15\u0e48\u0e2d\n    var ppl=String(d.people||\"\").split(\",\").filter(Boolean);\n    for(var j=1;q(\"\u0e0a\u0e37\u0e48\u0e2d\u0e1c\u0e39\u0e49\u0e15\u0e34\u0e14\u0e15\u0e48\u0e2d \"+j);j++){var pid=ppl[j-1];setText(q(\"\u0e0a\u0e37\u0e48\u0e2d\u0e1c\u0e39\u0e49\u0e15\u0e34\u0e14\u0e15\u0e48\u0e2d \"+j),pid?d[\"p_\"+pid+\"_name\"]:\"\");setText(q(\"\u0e40\u0e1a\u0e2d\u0e23\u0e4c\u0e15\u0e34\u0e14\u0e15\u0e48\u0e2d \"+j),pid?d[\"p_\"+pid+\"_tel\"]:\"\");}\n    return box.innerHTML;}\n  function rowsWithData(){var r=ids(d).filter(function(id){return [\"work\",\"furnace\",\"qty\",\"soak\",\"time\",\"note\"].some(function(f){return String(d[\"r_\"+id+\"_\"+f]||\"\").trim();});});return r;}\n  var _rp=renderPaper;\n  renderPaper=function(){\n    if(!isJx(d.theme))return _rp.apply(this,arguments);\n    var k=+d.theme-BASE,area=document.getElementById(\"pages\");area.replaceChildren();\n    var rows=rowsWithData(),per=(JX.tpl[k-1].html.match(/aria-label=\"\u0e1b\u0e23\u0e30\u0e40\u0e20\u0e17\u0e07\u0e32\u0e19 \\d+\"/g)||[]).length||7,pages=Math.max(1,Math.ceil(rows.length/per));\n    var mono=document.getElementById(\"mono\");\n    for(var p=0;p<pages;p++)area.append(host(k,rows.slice(p*per,(p+1)*per),mono&&mono.checked));\n  };\n  var _gal=gallery;\n  gallery=function(){\n    _gal.apply(this,arguments);\n    var gal=document.getElementById(\"gallery\");if(!gal)return;\n    var before=d;d=Object.assign({},before,{issuer:\"\",pf:\"\"});\n    JX.tpl.forEach(function(t,i){var n=BASE+i+1,b=document.createElement(\"button\");b.type=\"button\";b.dataset.theme=n;b.className=\"thumb\";\n      b.setAttribute(\"aria-label\",String(n).padStart(2,\"0\")+\" \"+t.name);\n      var mini=document.createElement(\"div\");mini.className=\"mini\";mini.setAttribute(\"aria-hidden\",\"true\");mini.appendChild(host(i+1,rowsWithData().slice(0,7),false));\n      b.appendChild(mini);b.appendChild(document.createTextNode(String(n).padStart(2,\"0\")+\"\u3000\"+t.name));\n      gal.appendChild(b);});\n    d=before;try{summary();sizePages();}catch(e){}\n  };\n})();\n";
   function post(m){if(ready&&ifr)ifr.contentWindow.postMessage(m,"*");else queue.push(m);}
@@ -7888,7 +7889,7 @@ function showReadCheck(){
     const go=await askBox("มีแผนที่ทำค้างไว้",
       `${w.meta.file}\n${w.meta.np||"?"} หน้า · ข้อความบนแผน ${n} รายการ\nบันทึกล่าสุด ${when(w.meta.ts)} (${w.where})`,"ไปที่แผนเดิม","เริ่มทำแผนใหม่");
     if(go)await restore(w);
-    else toast("เริ่มแผนใหม่ · แผนเดิมยังเก็บไว้จนกว่าจะเปิดไฟล์แผนใหม่");};
+    else{toast("เลือกไฟล์แผนใหม่ · แผนเดิมยังเก็บไว้จนกว่าจะเปิดไฟล์แผนใหม่");setTimeout(()=>{const f=$("#fileIn");if(f)f.click();},80);}};
   window.wipSave=save;
   window.wipLoad=async function(){let w=null;try{w=await readWip();}catch(e){}if(!w||!w.meta||!w.meta.file)return false;await restore(w);return !!PDFDOC;};
 })();
@@ -8023,11 +8024,67 @@ function showReadCheck(){
     sv.innerHTML=`<i></i><span>บันทึกแล้ว ${hm(d.at)} น.</span>`;});
   window.addEventListener("cover:state",e=>{const s=e.detail||{};
     if(!s.rows){pf.className="st";pf.innerHTML=`<i></i><span>ปกแผนยังไม่มีรายการ</span>`;return;}
-    if(!s.pf){pf.className="st wait";pf.innerHTML=`<i></i><span>PF รอยืนยัน</span><small>${s.rows} รายการ</small>`;return;}
-    pf.className="st ok ready";pf.innerHTML=`<i></i><span>PF ยืนยันแล้ว · พร้อมพิมพ์</span><small>${String(s.pf).replace(/[<&]/g,"")}</small>`;});
+    pf.className="st ok ready";pf.innerHTML=`<i></i><span>ปกแผน ${s.rows} รายการ</span>`;}); // รอบ 39: เลิกใช้สถานะ PF ยืนยันในโปรแกรม
   pf.onclick=()=>{if(window.COVER)COVER.open();};
   const ask=()=>{if(document.hidden||!window.COVER)return;if(!document.querySelector("#coverView"))return;COVER.post({askState:1});};
   setInterval(ask,4000);setTimeout(ask,1500);
+})();
+
+/* ==================== รอบ 39: ปรับขั้นตอนใช้งาน (flow audit) ==================== */
+(function r39(){
+  const P='html:not(#a) body:not(#_):not(#__):not(#___) ';
+  const css=document.createElement("style");css.id="r39Css";
+  css.textContent=[
+    // ขั้น 4 เดิมไม่มีงานจริง → ซ่อน
+    '#stepNav .stp[data-n="4"],#stepDots button[data-n="4"],#bTabs button[data-n="4"]{display:none!important}',
+    // ปุ่มทับไฟล์เดิม: ซ่อนเมื่อใช้ไม่ได้
+    P+'.r39off,'+P+'#stepSave .r39off{display:none!important}',
+    '#stepSave .row2:has(> :only-child:not(:disabled)) {grid-template-columns:1fr}',
+    // พับส่วนตั้งค่า
+    '.r39Fold{border:1.5px solid var(--line,#d7dde6);border-radius:12px;margin-top:10px;background:rgba(255,255,255,.55)}',
+    '.r39Fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 12px;font-weight:700;font-size:14px;min-height:44px}',
+    '.r39Fold>summary::-webkit-details-marker{display:none}',
+    '.r39Fold>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .18s ease-out;opacity:.6}',
+    '.r39Fold[open]>summary::after{transform:rotate(-135deg)}',
+    '.r39Fold>summary small{font-weight:400;opacity:.65}',
+    '.r39Fold>.in{padding:0 10px 10px}',
+    '.r39Fold .kcHd{display:none!important}',
+    'body.dark .r39Fold{background:rgba(255,255,255,.04)}'
+  ].join("\n");
+  document.head.appendChild(css);
+  const $=q=>document.querySelector(q);
+  // เลขขั้น: 5 → 4
+  const renum=()=>{
+    const a=$('#stepNav .stp[data-n="5"] .stpNo span');if(a)a.textContent="4";
+    const b=$('#stepDots button[data-n="5"]');if(b){const sp=b.querySelector("span");if(sp)sp.textContent="4";b.setAttribute("aria-label","ขั้นที่ 4 ตรวจ & บันทึก");
+      const prev=$('#stepDots button[data-n="4"]');if(prev&&prev.previousElementSibling&&prev.previousElementSibling.tagName==="I")prev.previousElementSibling.style.display="none";}
+    const c=$('#bTabs button[data-n="5"]');if(c){const x=c.querySelector("b");if(x)x.textContent="4";c.title="ขั้นที่ 4 · ตรวจ & บันทึก";}};
+  renum();setTimeout(renum,800);
+  try{if(typeof updateSaveBtn==='function')updateSaveBtn();}catch(e){}
+  // ขั้นตรวจ: ปุ่ม “ตรวจแผน” เป็นปุ่มหลัก อยู่บนสุด
+  const ck=$("#checkRun");
+  if(ck){ck.classList.remove("gho");ck.classList.add("pri");const body=ck.parentElement;if(body)body.prepend(ck);
+    const ex=$('#stepSave [data-p="#btnExport"]');if(ex){ex.classList.remove("pri");ex.classList.add("gho");}}
+  // พับส่วนตั้งค่าที่ไม่ได้ใช้ทุกวัน
+  const fold=(el,title,sub)=>{if(!el||el.closest(".r39Fold"))return;const d=document.createElement("details");d.className="r39Fold";
+    d.innerHTML=`<summary>${title}<small>${sub}</small></summary><div class="in"></div>`;el.before(d);d.querySelector(".in").appendChild(el);};
+  fold($("#keyCard"),"ตั้งค่าไฮไลต์อัตโนมัติ","ทำให้เองตอนเปิดแผน");
+  fold($("#cardBg"),"ลายพื้นหลัง PDF","ไม่บังคับ");
+  // “เปิดงานที่บันทึกไว้ (.json)” ย้ายเข้าเมนู ⋯
+  const ow=$("#btnOpenWork"),menu=$("#hdMenu");
+  if(ow&&menu){ow.removeAttribute("style");ow.classList.add("hbtn");ow.setAttribute("data-lb","เปิดไฟล์งาน .json");ow.title="เปิดไฟล์งาน .json ที่ส่งออกไว้";menu.appendChild(ow);}
+  // ใส่เลขลำดับให้เองตอนเปิดแผนใหม่ (ถ้ายังไม่มีเลข) — ปุ่มเดิมยังกดซ้ำได้
+  let lastKey="";
+  setInterval(()=>{try{
+    if(typeof PDFDOC==="undefined"||!PDFDOC||!NPAGES)return;
+    const key=(typeof FILENAME!=="undefined"?FILENAME:"")+"#"+NPAGES;
+    if(key===lastKey)return;lastKey=key;
+    setTimeout(()=>{try{if(OBJS.some(o=>o.grp==="seqnum"))return;runSeqQuiet();
+      if(typeof toast==="function")toast("ใส่เลขลำดับการรีดให้แล้ว · ปรับได้ในขั้นที่ 3");}catch(e){}},1600);
+  }catch(e){}},700);
+  // จำหมวด TWI ที่เปิดล่าสุด
+  try{const c=localStorage.getItem("twi.opencat");if(c&&typeof OPENCAT!=="undefined"&&!OPENCAT){OPENCAT=c;if(typeof drawCats==="function")drawCats();}}catch(e){}
+  let lastCat=null;setInterval(()=>{try{if(OPENCAT!==lastCat){lastCat=OPENCAT;if(OPENCAT)localStorage.setItem("twi.opencat",OPENCAT);}}catch(e){}},1000);
 })();
 </script>
 </body>
