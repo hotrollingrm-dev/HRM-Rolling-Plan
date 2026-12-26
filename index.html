@@ -8241,6 +8241,8 @@ ${Q}#placeBar{left:calc(348px + (100vw - 360px)/2)!important;transform:translate
   // แบรนด์มุมซ้ายบน
   if(!$("#r43Brand")){const lg=$("header>img.logo");const d=document.createElement("div");d.id="r43Brand";
     d.innerHTML=`<i>${lg?`<img src="${lg.src}" alt="">`:svg("roll")}</i><b>HRM ROLLING PLAN<small>แผนการรีดร้อนประจำวัน</small></b>`;document.body.appendChild(d);}
+  // ทางลัดลับเดิม (คลิกโลโก้ 3 ครั้ง → ใส่รหัส → โหมดวาง TWI อัตโนมัติ) ย้ายมาที่โลโก้ใหม่
+  {const bi=document.querySelector("#r43Brand i"),old=document.querySelector("header>img.logo");if(bi&&old&&!bi.dataset.fw){bi.dataset.fw="1";bi.style.cursor="default";bi.addEventListener("click",()=>old.click());}}
   // ไอคอนในราวขั้นตอน
   const KIC=["open","list","num","list","scan"];
   const deco=()=>{document.querySelectorAll("#bTabs button").forEach(b=>{if(b.querySelector(".r43i"))return;
