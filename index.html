@@ -6045,8 +6045,8 @@ function annotCut(){                               // อ่าน Cut Length �
       for(const v of val){const d=Math.abs(v.x+v.w/2-cx);if(d<bd){bd=d;best=v;}}if(best)r.cutLen=parseFloat(best.s);});});
   let prev=null;for(const b of BLOCKS)for(const r of b.list){if(r.cancel)continue;     // แถวต่อ Liner ที่ไม่มี Cut length → ใช้ของแถวก่อนหน้า
     if(r.cutLen==null&&r.linerCont&&prev&&prev.cutLen!=null)r.cutLen=prev.cutLen;prev=r;}}
-let SEPG=Object.assign({on:true,label:"เปลี่ยนถัง"},fetchS("twi.sepgen")||{});
-function linerSeps(){                              // เส้นคั่นเมื่อ Alloy เปลี่ยน: กลุ่ม Liner (ป้ายชื่อ Alloy) / งานทั่วไป (ป้าย “เปลี่ยนถัง”)
+let SEPG=Object.assign({on:true,label:"สลับ Alloy"},fetchS("twi.sepgen")||{});if(!SEPG.label||SEPG.label==="เปลี่ยนถัง")SEPG.label="สลับ Alloy"; // รอบ 42
+function linerSeps(){                              // เส้นคั่นเมื่อ Alloy เปลี่ยน: กลุ่ม Liner (ป้ายชื่อ Alloy) / งานทั่วไป (ป้าย “สลับ Alloy”)
   OBJS=OBJS.filter(o=>!o.linerSep);let n=0;
   const all=[];BLOCKS.forEach((b,pi)=>b.list.forEach(r=>{if(!r.cancel)all.push({r,pi,b});}));
   for(let i=0;i+1<all.length;i++){const A=all[i],B=all[i+1];
@@ -6054,7 +6054,7 @@ function linerSeps(){                              // เส้นคั่น�
     if(String(A.r.alloy||"").toUpperCase()===String(B.r.alloy||"").toUpperCase()&&!(lA&&lB&&A.r.cutLen!==B.r.cutLen))continue;
     if(!lA&&!lB&&SEPG.on){                         // งานทั่วไป
       const pi=B.pi,H=PGSIZE[pi][1],W=PGSIZE[pi][0],yy=H-(A.pi===B.pi?(A.r.y-74+B.r.y+23)/2:B.r.y+30),x0=W*.04,grp="gsep"+uid();
-      const lab=SEPG.label||"เปลี่ยนถัง",fs=9,tw=measure({text:lab,font:"NSTL",size:fs,bold:true,italic:false});
+      const lab=SEPG.label||"สลับ Alloy",fs=9,tw=measure({text:lab,font:"NSTL",size:fs,bold:true,italic:false});
       OBJS.push({id:uid(),page:pi+1,type:"line",x:x0,y:yy,x2:W*.985,y2:yy,stroke:"#D7261E",strokeW:2.4,dash:true,head1:"none",head2:"none",elbow:false,linerSep:true,genSep:true,grp});
       OBJS.push({id:uid(),page:pi+1,type:"shape",shape:"rect",x:x0+10,y:yy-fs*1.6-1,w:tw+14,h:fs*1.6,fillOn:true,fill:"#D7261E",fillOpacity:1,stroke:"#D7261E",strokeW:1,dash:false,linerSep:true,genSep:true,grp});
       OBJS.push({id:uid(),page:pi+1,type:"text",x:x0+17,y:yy-fs*.45-1,text:lab,font:"NSTL",size:fs,bold:true,italic:false,underline:false,color:"#FFFFFF",linerSep:true,genSep:true,grp});
@@ -6907,7 +6907,7 @@ $("#sqLinerRow").style.display=SQ.sepLiner?"":"none";
       <div class="kcFt"><button class="mpLink" data-def>คืนค่าเริ่มต้น</button><span class="sp"></span><button class="big pri" data-run>ไฮไลต์ใหม่ในแผนนี้</button></div>`;};
   const saveKey=()=>{store("twi.keyhl",KEYW);};
   kc.addEventListener("change",e=>{if(e.target.id==="kcSep"||e.target.id==="kcSepL"){
-      SEPG={on:kc.querySelector("#kcSep").checked,label:kc.querySelector("#kcSepL").value.trim()||"เปลี่ยนถัง"};store("twi.sepgen",SEPG);
+      SEPG={on:kc.querySelector("#kcSep").checked,label:kc.querySelector("#kcSepL").value.trim()||"สลับ Alloy"};store("twi.sepgen",SEPG);
       if(PDFDOC){push();const n=linerSeps();render();toast(SEPG.on?`วาดเส้นคั่น Alloy ใหม่ ${n} เส้น · ป้าย “${SEPG.label}”`:"ปิดเส้นคั่น Alloy งานทั่วไปแล้ว");}return;}
     if(e.target.id==="kcThin"||e.target.id==="kcThinV"){THIN={on:kc.querySelector("#kcThin").checked,v:+kc.querySelector("#kcThinV").value||1.7};
     store("twi.thinhl",THIN);if(PDFDOC){push();const n=thinHighlights();render();toast(THIN.on?`ไฮไลต์ FM thickness < ${THIN.v} mm แล้ว ${n} จุด`:"ปิดไฮไลต์ FM thickness แล้ว");}}});
