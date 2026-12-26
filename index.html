@@ -3762,7 +3762,7 @@ async function openPDF(buf,name){
   $("#thumbs").style.display="flex";
   busy(true,"กำลังแสดงหน้าแรก…",70);
   await nextFrame();
-  ROWCTX=null;PICKED=[];autoMarks();zoomTo(66);await showPage();drawInfo();seqInfo();drawCats();
+  ROWCTX=null;PICKED=[];autoMarks();zoomTo(67);await showPage();drawInfo();seqInfo();drawCats();
   busy(false);
   toast("เปิดไฟล์แผนแล้ว "+NPAGES+" หน้า");setTimeout(recOffer,350);
   buildThumbs();          // ทำต่อเบื้องหลัง ไม่หน่วงหน้าจอ
@@ -8133,6 +8133,149 @@ function showReadCheck(){
   // จำหมวด TWI ที่เปิดล่าสุด
   try{const c=localStorage.getItem("twi.opencat");if(c&&typeof OPENCAT!=="undefined"&&!OPENCAT){OPENCAT=c;if(typeof drawCats==="function")drawCats();}}catch(e){}
   let lastCat=null;setInterval(()=>{try{if(OPENCAT!==lastCat){lastCat=OPENCAT;if(OPENCAT)localStorage.setItem("twi.opencat",OPENCAT);}}catch(e){}},1000);
+})();
+
+/* ==================== รอบ 43: เลย์เอาต์ C — ราวไอคอน + แผง TWI + แผนเต็มแผ่น 67% · Claymorphism ฟ้า/น้ำเงิน/ขาว ==================== */
+(function r43(){
+  if(document.getElementById("r43Css"))return;
+  const Q='html:not(#a):not(#b) body:not(#_):not(#__):not(#___) ';
+  const IC={open:'<path d="M4 7.5V18a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 18V9.5A1.5 1.5 0 0 0 18.5 8H12l-2-2.5H5.5A1.5 1.5 0 0 0 4 7.5z"/>',
+    list:'<path d="M9 6.5h10M9 12h10M9 17.5h10"/><circle cx="5" cy="6.5" r="1.2"/><circle cx="5" cy="12" r="1.2"/><circle cx="5" cy="17.5" r="1.2"/>',
+    num:'<path d="M5 5.5h3v13M4.5 18.5h6M14 7.5a2.6 2.6 0 0 1 5 .9c0 2.6-5 4.8-5 10.1h5.5"/>',
+    scan:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4M8.3 11l1.9 1.9 3.5-3.6"/>',
+    cover:'<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8h7M8.5 11.5h7M8.5 15h4"/>',
+    print:'<path d="M7 9V4h10v5M7 17H5a1.5 1.5 0 0 1-1.5-1.5V10.5A1.5 1.5 0 0 1 5 9h14a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 19 17h-2M7 14h10v6H7z"/>',
+    roll:'<circle cx="9" cy="12" r="5.5"/><circle cx="9" cy="12" r="2"/><path d="M9 6.5h8.5a2.5 5.5 0 0 1 0 11H9"/>'};
+  const svg=(k,s)=>`<svg class="ic" width="${s||22}" height="${s||22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+  const css=document.createElement("style");css.id="r43Css";
+  css.textContent=`
+${Q}{--navy:#0D47A1;--navy-900:#0A3A85;--royal:#0B2545;--blue:#2196F3;--blue-l:#E3F2FD;--bg:#E3F2FD;--ink:#0B2545;--sub:#4E6688;--line:#CFE3F6;--line-s:#B6D4F0;
+ --card:#fff;--soft:#E3F2FD;--lav:#2196F3;--lav-l:#BBDEFB;--lav-d:#0D47A1;--lav-x:#0A3A85;--butter:#2196F3;--butter-l:#E3F2FD;--butter-d:#1976D2;--lime:#2196F3;--lime-d:#1565C0;
+ --nb-y:#2196F3;--bz:#E3F2FD;--bz-2:#D4E8FA;--stageA:#E3F2FD;--stageB:#E3F2FD;--pill:#fff;--cream:#fff;--wood:#0B2545;--wood-d:#0B2545;--onbg:#0D47A1;--onbg2:#4E6688;
+ --clay:8px 10px 22px rgba(13,71,161,.13),-6px -6px 14px rgba(255,255,255,.95),inset -3px -4px 8px rgba(13,71,161,.06),inset 3px 3px 6px rgba(255,255,255,.95);
+ --claysm:4px 6px 12px rgba(13,71,161,.12),-4px -4px 10px rgba(255,255,255,.9),inset -2px -3px 5px rgba(13,71,161,.07),inset 2px 2px 4px rgba(255,255,255,.95);
+ --press:inset 3px 4px 8px rgba(13,71,161,.14),inset -3px -3px 6px rgba(255,255,255,.8);
+ background:#E3F2FD!important;overflow:hidden!important}
+/* ---- โครง: ราว 64 · แผง 252 · พื้นที่แผน ---- */
+${Q}main{display:block!important;padding:0!important;margin:0!important;background:none!important;box-shadow:none!important}
+${Q}#r43Brand{position:fixed;left:12px;top:8px;width:326px;height:52px;display:flex;align-items:center;gap:10px;z-index:5}
+${Q}#r43Brand i{width:52px;height:52px;margin-left:6px;border-radius:16px;display:grid;place-items:center;color:#fff;background:linear-gradient(160deg,#42A5F5,#0D47A1);box-shadow:var(--claysm);flex:none}
+${Q}#r43Brand i img{width:36px;height:36px;object-fit:contain}
+${Q}#r43Brand b{font:800 15.5px/1.15 'NSTL',Tahoma,sans-serif;color:#0D47A1;letter-spacing:.02em}${Q}#r43Brand small{display:block;font:600 11.5px 'NSTL';color:#4E6688;letter-spacing:0}
+${Q}header{position:fixed!important;left:348px!important;right:12px!important;top:8px!important;width:auto!important;height:52px!important;margin:0!important;padding:0 6px!important;
+  display:flex!important;align-items:center!important;gap:8px!important;background:transparent!important;box-shadow:none!important;border:0!important;z-index:20!important}
+${Q}header>img.logo{display:none!important}
+${Q}header .hdTools{flex:1!important;min-width:0!important;display:flex!important;align-items:center!important;gap:8px!important;padding:0!important;background:none!important;box-shadow:none!important}
+${Q}#bTabs{position:fixed!important;left:12px!important;top:70px!important;bottom:8px!important;right:auto!important;width:64px!important;height:auto!important;
+  display:flex!important;flex-direction:column!important;gap:8px!important;padding:0!important;margin:0!important;transform:none!important;background:none!important;box-shadow:none!important;z-index:6!important}
+${Q}#bTabs button[data-n="4"]{display:none!important}
+${Q}#bTabs button{position:relative!important;width:64px!important;height:auto!important;min-height:0!important;margin:0!important;padding:10px 0 8px!important;border-radius:18px!important;border:0!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;gap:3px!important;background:#fff!important;color:#4E6688!important;box-shadow:var(--claysm)!important;transform:none!important;left:auto!important;right:auto!important}
+${Q}#bTabs button>b,${Q}#bTabs button>.tk,${Q}#bTabs button>svg:not(.r43i){display:none!important}
+${Q}#bTabs button>span{font:700 10.5px/1.15 'NSTL'!important;writing-mode:horizontal-tb!important;transform:none!important;text-align:center!important;color:inherit!important;white-space:nowrap!important}
+${Q}#bTabs button .r43n{position:absolute;left:7px;top:4px;font:700 9.5px 'NSTL';color:#8AA0BC}
+${Q}#bTabs button.on{background:linear-gradient(180deg,#42A5F5,#1E88E5)!important;color:#fff!important;box-shadow:5px 7px 14px rgba(33,150,243,.35),inset 0 2px 0 rgba(255,255,255,.35),inset 0 -4px 8px rgba(13,71,161,.25)!important}
+${Q}#bTabs button.on .r43n{color:#E3F2FD}
+${Q}#bTabs #cvTab svg.r43i path,${Q}#bTabs #cvTab svg.r43i rect{stroke:currentColor!important;fill:none!important;stroke-width:1.9!important}
+${Q}#bTabs #cvTab svg.r43i,${Q}#bTabs #r43Print svg.r43i,${Q}#bTabs button svg.r43i{display:block!important;width:22px!important;height:22px!important;opacity:1!important;visibility:visible!important;position:static!important}
+${Q}#bTabs button.done:not(.on){color:#2E7D4F!important}
+${Q}#bTabs button.done:not(.on) .r43n::after{content:" ✓"}
+${Q}#bTabs button:hover:not(.on){background:#F4F9FF!important}
+${Q}#left{position:fixed!important;left:86px!important;top:70px!important;bottom:8px!important;width:252px!important;height:auto!important;margin:0!important;padding:12px!important;
+  border-radius:22px!important;background:#fff!important;box-shadow:var(--clay)!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:4!important}
+${Q}#left #stepDots{display:none!important}
+${Q}#left .stp .stpHd{display:none!important}
+${Q}#left .stp{margin:0!important;padding:0!important;background:none!important;box-shadow:none!important;border:0!important}
+${Q}#left .stpBody{padding:0!important;margin:0!important}
+${Q}#center{position:fixed!important;left:348px!important;right:12px!important;top:66px!important;bottom:8px!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;
+  display:flex!important;flex-direction:column!important;gap:8px!important;background:none!important;box-shadow:none!important;border:0!important}
+${Q}#dockTop{display:none!important}
+${Q}#stage{flex:1!important;min-height:0!important;height:auto!important;margin:0!important;border-radius:16px!important;background:transparent!important;box-shadow:none!important;border:0!important}
+${Q}#holder{margin:0 auto!important;box-shadow:0 1px 0 #fff,6px 10px 24px rgba(13,71,161,.16),0 0 0 1px #DCE8F6!important;border-radius:4px!important}
+${Q}#film{flex:none!important;height:62px!important;min-height:0!important;margin:0!important;padding:0 10px!important;border-radius:16px!important;background:#fff!important;box-shadow:var(--claysm)!important;
+  display:flex!important;align-items:center!important;gap:8px!important;overflow:hidden!important;border:0!important}
+${Q}#fTg{width:58px!important;height:46px!important;min-height:0!important;border-radius:12px!important;background:#E3F2FD!important;box-shadow:var(--press)!important;color:#0D47A1!important;border:0!important;flex:none!important}
+${Q}#thumbs{height:62px!important;padding:0!important;gap:8px!important;align-items:center!important;background:none!important;overflow-x:auto!important;overflow-y:hidden!important}
+${Q}#thumbs .th{width:64px!important;height:46px!important;min-width:64px!important;padding:2px!important;border-radius:9px!important;background:#fff!important;box-shadow:0 0 0 1px #DCE8F6,0 3px 6px rgba(13,71,161,.12)!important;border:0!important}
+${Q}#thumbs .th img,${Q}#thumbs .th canvas{width:100%!important;height:100%!important;object-fit:contain!important;border-radius:6px!important}
+${Q}#thumbs .th.on,${Q}#thumbs .th[aria-current="true"]{outline:3px solid #2196F3!important;outline-offset:1px!important}
+${Q}#filmHint{display:none!important}
+/* ---- แถบบน: เครื่องมือวาด + ข้อมูลแผน + เลื่อนหน้า + สถานะ + พิมพ์ ---- */
+${Q}#r43Tools{display:flex;align-items:center;gap:4px;padding:3px 6px;border-radius:15px;background:#fff;box-shadow:var(--claysm);flex:none}
+${Q}#r43Tools .rm-b,${Q}#r43Tools .gbtn{width:34px!important;height:34px!important;min-width:0!important;border-radius:10px!important;background:transparent!important;box-shadow:none!important;color:#4E6688!important;border:0!important}
+${Q}#r43Tools .rm-b.on,${Q}#r43Tools .rm-b[aria-pressed="true"]{background:#E3F2FD!important;color:#1565C0!important;box-shadow:var(--press)!important}
+${Q}#r43Tools .dGrp{display:flex!important;align-items:center!important;gap:4px!important;padding:0 2px!important;background:none!important;box-shadow:none!important;border:0!important}
+${Q}#r43Tools .dSw{display:none!important}
+${Q}#r43Tools .rm-b span,${Q}#r43Tools .rm-b .lb,${Q}#r43Tools .rm-b small{display:none!important}
+${Q}#r43Tools .rm-b{font-size:0!important}${Q}#r43Tools .rm-b svg{width:20px!important;height:20px!important}
+${Q}#film .gbox{flex:none!important;margin-left:auto!important;height:46px!important;display:flex!important;align-items:center!important;padding:0 4px!important;border-radius:13px!important;background:#E3F2FD!important;box-shadow:var(--press)!important;border:0!important}
+${Q}#film .gbox .gbtn{width:32px!important;height:36px!important;background:transparent!important;box-shadow:none!important;border:0!important}${Q}#film .gbox .gval{background:none!important;box-shadow:none!important;border:0!important;color:#0D47A1!important;font-weight:800!important;min-width:44px!important;text-align:center!important}
+${Q}#film #z100,${Q}#film #zfit{display:none!important}
+${Q}#r43Tools .dCol{width:30px!important;height:30px!important}
+${Q}#r43Tools .sp{width:1px;height:22px;background:#CFE3F6;margin:0 2px}
+${Q}#r43Tools .dTools{display:flex!important;gap:2px!important;padding:0!important;background:none!important;box-shadow:none!important;border:0!important}
+${Q}#r43Kv{display:flex;gap:6px;flex:none}
+${Q}#r43Kv span{display:flex;flex-direction:column;justify-content:center;height:40px;padding:0 9px;border-radius:12px;background:#E3F2FD;box-shadow:var(--press);white-space:nowrap}
+${Q}#r43Kv small{font:600 10.5px/1.1 'NSTL';color:#4E6688}${Q}#r43Kv b{font:800 13.5px/1.2 'NSTL';color:#0D47A1}
+${Q}header .gbox{height:40px!important;padding:0 3px!important;border-radius:14px!important;background:#fff!important;box-shadow:var(--claysm)!important;border:0!important;flex:none!important}
+${Q}header .gbox .gbtn{width:30px!important;height:34px!important;background:transparent!important;box-shadow:none!important;border:0!important;color:#4E6688!important}
+${Q}header .gbox .gval,${Q}header .gbox .gval input{background:transparent!important;box-shadow:none!important;border:0!important;color:#0D47A1!important;font-weight:800!important}
+${Q}header #z100,${Q}header #zfit{display:none!important}
+${Q}#hdStat{flex:none!important;margin-left:auto!important;display:flex!important;gap:6px!important}
+${Q}#hdStat .st{height:30px!important;border-radius:99px!important;font-size:12.5px!important;background:#fff!important;box-shadow:var(--claysm)!important;border:0!important}
+${Q}#stPF{display:none!important}
+${Q}header #btnSaveWork,${Q}header #btnExport{display:none!important}
+${Q}header #btnPrint{height:40px!important;border-radius:13px!important;padding:0 16px!important;background:linear-gradient(180deg,#1E5BB8,#0D47A1)!important;color:#fff!important;border:0!important;
+  box-shadow:5px 7px 14px rgba(13,71,161,.3),inset 0 2px 0 rgba(255,255,255,.25),inset 0 -4px 8px rgba(0,0,0,.2)!important;flex:none!important}
+${Q}#hdMore{position:static!important;flex:none!important}
+${Q}#btnMore{width:40px!important;height:40px!important;border-radius:13px!important;background:#fff!important;box-shadow:var(--claysm)!important;border:0!important}
+/* ---- การ์ด/ปุ่มในแผง ---- */
+${Q}#stage .big.pri,${Q}#left .big.pri,${Q}.big.pri{background:linear-gradient(180deg,#42A5F5,#1E88E5)!important;color:#fff!important;border:0!important;
+  box-shadow:4px 6px 12px rgba(33,150,243,.3),inset 0 2px 0 rgba(255,255,255,.35),inset 0 -4px 8px rgba(13,71,161,.25)!important}
+${Q}#left .big.gho{background:#fff!important;color:#0D47A1!important;border:0!important;box-shadow:var(--claysm)!important}
+${Q}#left .card,${Q}#left .cardX,${Q}#left [class*="Card"]{border-radius:16px!important}
+${Q}#placeBar{left:calc(348px + (100vw - 360px)/2)!important;transform:translateX(-50%)!important;bottom:84px!important}
+`;
+  document.head.appendChild(css);
+  const $=q=>document.querySelector(q);
+  // แบรนด์มุมซ้ายบน
+  if(!$("#r43Brand")){const lg=$("header>img.logo");const d=document.createElement("div");d.id="r43Brand";
+    d.innerHTML=`<i>${lg?`<img src="${lg.src}" alt="">`:svg("roll")}</i><b>HRM ROLLING PLAN<small>แผนการรีดร้อนประจำวัน</small></b>`;document.body.appendChild(d);}
+  // ไอคอนในราวขั้นตอน
+  const KIC=["open","list","num","list","scan"];
+  const deco=()=>{document.querySelectorAll("#bTabs button").forEach(b=>{if(b.querySelector(".r43i"))return;
+      const n=+b.dataset.n||0,isCv=b.id==="cvTab";const k=isCv?"cover":(n===5?"scan":KIC[n-1]||"list");
+      if(isCv){b.querySelectorAll("svg").forEach(x=>x.classList.add("r43i"));const sp0=b.querySelector("span");if(sp0)sp0.textContent="ปกแผน";return;}
+      b.insertAdjacentHTML("afterbegin",svg(k).replace('class="ic"','class="ic r43i"')+`<em class="r43n">${n===5?4:n}</em>`);
+      const sp=b.querySelector("span");if(sp&&!isCv)sp.textContent=({1:"เปิดแผน",2:"TWI",3:"เลขลำดับ",5:"ตรวจ"})[n]||sp.textContent;
+      if(isCv&&sp)sp.textContent="ปกแผน";});
+    const tb=$("#bTabs");if(tb&&!$("#r43Print")){const p=document.createElement("button");p.id="r43Print";p.type="button";p.title="พิมพ์ (Ctrl+P)";
+      p.innerHTML=svg("print").replace('class="ic"','class="ic r43i"')+"<span>พิมพ์</span>";p.onclick=()=>{const b=$("#btnPrint");if(b)b.click();};tb.appendChild(p);}};
+  deco();{let k=0;const iv=setInterval(()=>{deco();if(++k>12)clearInterval(iv);},500);}
+  // ย้ายเครื่องมือวาดขึ้นแถบบน
+  const hd=$("header .hdTools"),dock=$("#dockTop");
+  if(hd&&dock&&!$("#r43Tools")){const t=document.createElement("div");t.id="r43Tools";
+    const dt=dock.querySelector(".dTools"),grps=[...dock.querySelectorAll(".dGrp")],u=$("#rmUndo"),r=$("#rmRedo");
+    if(dt)t.appendChild(dt);if(grps[0]){t.insertAdjacentHTML("beforeend",'<span class="sp"></span>');t.appendChild(grps[0]);}
+    if(grps[1]){const m0=$("#hdMenu");if(m0){grps[1].style.padding="6px 8px";m0.appendChild(grps[1]);}}
+    if(u||r){t.insertAdjacentHTML("beforeend",'<span class="sp"></span>');if(u)t.appendChild(u);if(r)t.appendChild(r);}
+    hd.prepend(t);
+    // ฟอนต์ย้ายไปไว้ในเมนู ⋯ ไม่ให้แถบบนแน่นเกิน (ยังเปลี่ยนได้)
+    const f=grps[2];if(f){const m=$("#hdMenu");if(m){f.style.padding="6px 8px";m.appendChild(f);}}}
+  // ซูมย้ายลงแถบหน้าย่อ (ขวาสุด)
+  {const zo=$("#zo"),film=$("#film");if(zo&&film){const g=zo.closest(".gbox");if(g&&g.parentElement!==film)film.appendChild(g);}}
+  // ข้อมูลแผนบนแถบบน
+  if(hd&&!$("#r43Kv")){const k=document.createElement("div");k.id="r43Kv";const pg=hd.querySelector(".gbox");if(pg)pg.before(k);else hd.appendChild(k);}
+  const TM=["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+  let lastK="";
+  const kv=()=>{const k=$("#r43Kv");if(!k)return;let date="—",fur="—",tot=0;
+    try{if(typeof PLANDATE!=="undefined"&&PLANDATE){const[y,m,d]=PLANDATE.split("-");date=`${+d} ${TM[+m-1]} ${String(+y+543).slice(-2)}`;}}catch(e){}
+    try{tot=BLOCKS.reduce((a,b)=>a+b.list.length,0);const f=(PAGELINES[0]||[]).map(l=>l.parts.map(q=>q.s).join("")).join(" ").match(/Furnace\s*No\s*:?\s*(\dPF)/i);if(f)fur=f[1];}catch(e){}
+    const s=`<span><small>วันที่รีด</small><b>${date}</b></span><span><small>เตา</small><b>${fur}</b></span><span><small>แท่ง</small><b>${tot||"—"}</b></span>`;
+    if(s!==lastK){lastK=s;k.innerHTML=s;}};
+  kv();setInterval(kv,1500);
+  // ซูมเริ่มต้น 67% ให้เห็นเต็มแผ่น
+  try{if(typeof zoomTo==="function"&&!localStorage.getItem("twi.zoom.r43")){localStorage.setItem("twi.zoom.r43","1");store("twi.zoom",67);}}catch(e){}
 })();
 </script>
 </body>
