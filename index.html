@@ -3473,7 +3473,16 @@ let PDFDOC=null,RAW=null,PAGE=1,NPAGES=0,PGSIZE=[],SCALE=1.4,BLOCKS=[],FILENAME=
 let UNDO=[],REDO=[],RECENT=[],OPENCAT=null,UPDATED=null,SEARCH="";
 let SELS=[];
 let PAGELINES=[];
-let ROWCTX=null, PINS=[], RECTWI=[], PICKED=[], ACTIVETWI="";
+let ROWCTX=null, PINS=[], RECTWI=[], PICKED=[], ACTIVETWI="", PENDNOTE="";
+/* รอบ 40: หมายเหตุเปลี่ยนความหนา (เฉพาะ TWI ฝั่ง HRM/RM) อ่านจากข้อความใน Excel */
+const THK_LOW_NOTE=(()=>{try{return localStorage.getItem("twi.lowthk")||"";}catch(e){return"";}})()||"เปลี่ยนความหนา 26.5 + last pass 120 mpm.";
+function thkNote(r){
+  if(!r||r.mill!=="HRM")return"";
+  const t=[r.cond,r.desc,r.full,...(r.conds||[]),...((r.fields||[]).map(f=>f[1]))].filter(Boolean).join("  |  ").replace(/&lt;/g,"<").replace(/\s+/g," ");
+  if(/(thickness|ความหนา)[^|]{0,40}?(<|น้อยกว่า(?!หรือ))\s*1\.7/i.test(t))return THK_LOW_NOTE;
+  const m=t.match(/เปลี่ยน[^|]{0,60}?จาก\s*(\d+(?:\.\d+)?)\s*mm\.?\s*เป็น\s*(\d+(?:\.\d+)?)\s*mm/i);
+  if(m)return "เปลี่ยนความหนา "+m[1]+" → "+m[2]+" mm";
+  return"";}
 const S={font:"Chewy",size:12,bold:false,italic:false,underline:false,
   color:"#c1121f",fill:"#ffe14d",fillOn:false,fillOpacity:.35,
   stroke:"#c1121f",strokeW:1.2,dash:false,head1:"none",head2:"solid",elbow:false,
@@ -3940,7 +3949,7 @@ function renderSoon(){                      // รวมการวาดหล
 }
 // ลำดับชั้นตอนวาด: เส้น/รูปทั่วไป → กล่องพื้นขาวของ TWI → เลข TWI บนสุด (เส้นไม่ขีดทับเลข)
 const isTwiText=o=>o.type==="text"&&/^(?:PT|OPL|KRWS|HR)-[A-Z0-9][A-Z0-9-]{3,}$/i.test(String(o.text||"").trim());
-const zRank=o=>(isTwiText(o)||(o.auto&&o.type==="text"))?2:(o.auto&&o.type==="shape")?1:0;
+const zRank=o=>(isTwiText(o)||o.thkNote||(o.auto&&o.type==="text"))?2:(o.auto&&o.type==="shape")?1:0;
 const zOrder=L=>L.map((o,i)=>[o,i]).sort((a,b)=>zRank(a[0])-zRank(b[0])||a[1]-b[1]).map(x=>x[0]);
 const twiBg=o=>{const w=measure(o);return{x:o.x-3,y:o.y-o.size*.92-2,w:w+6,h:o.size*1.2+4};};   // พื้นขาวหลังเลขที่วางเอง
 function render(){
@@ -3950,7 +3959,7 @@ function render(){
     if(f&&f.lazy&&!FLOADED[o.font])loadFont(o.font).then(renderSoon);}ov.innerHTML="";drawSafe(ov);drawPreview(ov);
   for(const o of zOrder(OBJS.filter(o=>o.page===PAGE))){
     const g=mk("g",{"data-id":o.id});
-    if(o.type==="text"&&isTwiText(o)&&!o.auto){const r=twiBg(o);g.appendChild(mk("rect",{x:r.x,y:r.y,width:r.w,height:r.h,fill:"#ffffff"}));}
+    if(o.type==="text"&&(isTwiText(o)||o.thkNote)&&!o.auto){const r=twiBg(o);g.appendChild(mk("rect",{x:r.x,y:r.y,width:r.w,height:r.h,fill:"#ffffff"}));}
     if(o.type==="text")g.appendChild(textEl(o,o.x,o.y));
     else if(o.type==="stamp"){
       if(o.frame!=="none"){
@@ -4162,6 +4171,10 @@ function bindCanvas(){
       const o={id:uid(),page:PAGE,type:"text",x,y,text:PENDING||"ข้อความ",font:S.font,size:S.size,
         bold:S.bold,italic:S.italic,underline:S.underline,color:S.color};
       const fresh=!PENDING;push();OBJS.push(o);setSel([o.id]);
+      if(!fresh&&PENDNOTE&&ACTIVETWI===PENDING){   // รอบ 40: TWI ฝั่ง RM ที่เปลี่ยนความหนา → เขียนหมายเหตุใต้เลข TWI
+        const ns=Math.max(8,Math.round(S.size*.85));
+        OBJS.push({id:uid(),page:PAGE,type:"text",x,y:y+ns+3,text:PENDNOTE,font:"NSTL",size:ns,
+          bold:true,italic:false,underline:false,color:S.color,thkNote:1});}
       if(fresh){                       // ข้อความเปล่า — วางครั้งเดียวแล้วพิมพ์ได้เลย
         PENDING="";setTool("select");render();drawCats();
         setTimeout(()=>editText(o),0);
@@ -4672,9 +4685,9 @@ function pickTwi(r){
   const e=expState(r.exp);
   if(e.k==="dead"){toast("TWI นี้หมดอายุแล้ว ("+fmtD(r.exp)+")","warn");return;}
   if(!S.colorLock)S.color=r.mill==="HRM"?HRM_C:HFM_C;
-  STAMPIDX=-1;PICKED=[];setTool("text");PENDING=r.twi;ACTIVETWI=r.twi;syncProps();drawPlaceBar();
+  STAMPIDX=-1;PICKED=[];setTool("text");PENDING=r.twi;ACTIVETWI=r.twi;PENDNOTE=thkNote(r);syncProps();drawPlaceBar();
   noteUse(r.twi);drawCats();
-  toast("คลิกบนแผนเพื่อวาง "+r.twi);
+  toast("คลิกบนแผนเพื่อวาง "+r.twi+(PENDNOTE?" · ใต้เลขจะเขียน “"+PENDNOTE+"”":""));
 }
 
 /* ==================== ตาราง TWI ทั้งหมด ==================== */
@@ -6353,7 +6366,7 @@ async function buildPDF(){
   for(const o of zOrder(OBJS)){
     const pg=pages[o.page-1];if(!pg)continue;
     const H=pg.getHeight();
-    if(o.type==="text"&&isTwiText(o)&&!o.auto){const r=twiBg(o);pg.drawRectangle({x:r.x,y:H-r.y-r.h,width:r.w,height:r.h,color:rgb(1,1,1)});}
+    if(o.type==="text"&&(isTwiText(o)||o.thkNote)&&!o.auto){const r=twiBg(o);pg.drawRectangle({x:r.x,y:H-r.y-r.h,width:r.w,height:r.h,color:rgb(1,1,1)});}
     if(o.type==="text"){
       const f=FONTS[fk(o.font)],fnt=await getFont(o),col=rgb(...hex(o.color));
       pg.drawText(o.text,{x:o.x,y:H-o.y,size:o.size,font:fnt,color:col});
