@@ -3483,6 +3483,41 @@ function thkNote(r){
   const m=t.match(/เปลี่ยน[^|]{0,60}?จาก\s*(\d+(?:\.\d+)?)\s*mm\.?\s*เป็น\s*(\d+(?:\.\d+)?)\s*mm/i);
   if(m)return "เปลี่ยนความหนา "+m[1]+" → "+m[2]+" mm";
   return"";}
+/* รอบ 41: ฝั่ง FM — ถ้า TWI เปลี่ยนค่า ให้เขียนสั้น ๆ */
+function fmNote(r){
+  if(!r||r.mill==="HRM")return"";
+  const all=[r.desc,r.cond,r.full,...((r.fields||[]).map(f=>f[1]))].filter(Boolean).join("  |  ").replace(/&lt;/g,"<").replace(/\s+/g," ");
+  let m;
+  if((m=all.match(/([A-Za-z][A-Za-z0-9]*(?: [A-Za-z0-9]+)?)\s*(\d[\d,.]*)\s*mm\.?\s*เปลี่ยนเป็น\s*(\d[\d,.]*)\s*mm/i)))return `${m[1]} ${m[2]} → ${m[3]} mm`;
+  if((m=all.match(/ตัดที่\s*([A-Za-z0-9]+)\s*จาก[^(|]*\((\d+)\s*mm\)\s*เหลือ[^(|]*\((\d+)\s*mm\)/)))return `${m[1]} ตัด ${m[2]} → ${m[3]} mm`;
+  if((m=all.match(/จาก\s*(\d+(?:\.\d+)?)\s*mm\.?\s*เป็น\s*(\d+(?:\.\d+)?)\s*mm/i)))return `${m[1]} → ${m[2]} mm`;
+  if((m=all.match(/ลดความเร็วลง\s*(\d+)\s*mpm/)))return `ถ้าเกินค่า → RM −${m[1]} mpm`;
+  const src=[r.desc,r.cond,...((r.fields||[]).map(f=>f[1]))].filter(Boolean).join("  |  ").replace(/\s+/g," ");
+  if((m=src.match(/(เปลี่ยนค่า|เปลี่ยนเงื่อนไข(?:การรีด)?(?:ของ)?(?:การเปิดโหมด)?|การปรับ|ปรับ|การตั้งค่า)\s*([A-Za-z][A-Za-z0-9.\-]*(?: (?:และ )?[A-Za-z0-9][A-Za-z0-9.\-]*){0,3})/))){
+    const v=/ตั้งค่า/.test(m[1])?"ตั้งค่า":/ปรับ/.test(m[1])?"ปรับ":"เปลี่ยน";
+    let p=m[2].replace(/ และ /g,"/").replace(/coefficient/i,"coef.").trim();
+    if(p.length>24)p=p.slice(0,23)+"…";
+    return v+" "+p;}
+  return"";}
+function twiNote(r){return r&&r.mill==="HRM"?thkNote(r):fmNote(r);}
+/* วางหมายเหตุไม่ให้บังตัวหนังสือในแผน/ของที่วางไว้ — ลองใต้ ขวา บน ซ้าย และลดขนาดตัวอักษรได้ถึง 7 */
+function placeNote(o,text,size0){
+  const pg=o.page-1,Hp=(PGSIZE[pg]||[0,842])[1],Wp=(PGSIZE[pg]||[595,0])[0];
+  const boxes=[];
+  for(const l of PAGELINES[pg]||[])for(const q of l.parts){if(!q.s||!q.s.trim())continue;
+    const h=Math.max(6,q.h||9),yb=Hp-l.y;boxes.push([q.x,yb-h*.85,q.x+(q.w||q.s.length*5),yb+h*.2]);}
+  for(const z of OBJS){if(z.page!==o.page||z===o)continue;try{const b=bbox(z);boxes.push([b.x,b.y,b.x+b.w,b.y+b.h]);}catch(e){}}
+  const tw=measure(o);
+  const hit=(x0,y0,x1,y1)=>{let a=0;for(const b of boxes){const w=Math.min(x1,b[2])-Math.max(x0,b[0]),h=Math.min(y1,b[3])-Math.max(y0,b[1]);if(w>0&&h>0)a+=w*h;}
+    if(x0<2||x1>Wp-2||y0<2||y1>Hp-2)a+=1e6;return a;};
+  let best=null;
+  for(let sz=size0;sz>=7;sz--){
+    const w=measure({text,font:"NSTL",size:sz,bold:true,italic:false}),asc=sz*.95,dsc=sz*.25;
+    const cand=[[o.x,o.y+o.size*.25+asc+2],[o.x+tw+6,o.y],[o.x,o.y-o.size*.95-dsc-2],[o.x-w-6,o.y],
+      [o.x,o.y+o.size*.25+asc+2+sz],[o.x+tw+6,o.y+sz]];
+    for(const [x,y] of cand){const a=hit(x-2,y-asc-1,x+w+2,y+dsc+1);
+      if(!best||a<best.a)best={x,y,sz,a};if(a===0)return best;}}
+  return best;}
 const S={font:"Chewy",size:12,bold:false,italic:false,underline:false,
   color:"#c1121f",fill:"#ffe14d",fillOn:false,fillOpacity:.35,
   stroke:"#c1121f",strokeW:1.2,dash:false,head1:"none",head2:"solid",elbow:false,
@@ -4172,8 +4207,8 @@ function bindCanvas(){
         bold:S.bold,italic:S.italic,underline:S.underline,color:S.color};
       const fresh=!PENDING;push();OBJS.push(o);setSel([o.id]);
       if(!fresh&&PENDNOTE&&ACTIVETWI===PENDING){   // รอบ 40: TWI ฝั่ง RM ที่เปลี่ยนความหนา → เขียนหมายเหตุใต้เลข TWI
-        const ns=Math.max(8,Math.round(S.size*.85));
-        OBJS.push({id:uid(),page:PAGE,type:"text",x,y:y+ns+3,text:PENDNOTE,font:"NSTL",size:ns,
+        const ns=Math.max(8,Math.round(S.size*.85)),pn=placeNote(o,PENDNOTE,ns);
+        OBJS.push({id:uid(),page:PAGE,type:"text",x:pn.x,y:pn.y,text:PENDNOTE,font:"NSTL",size:pn.sz,
           bold:true,italic:false,underline:false,color:S.color,thkNote:1});}
       if(fresh){                       // ข้อความเปล่า — วางครั้งเดียวแล้วพิมพ์ได้เลย
         PENDING="";setTool("select");render();drawCats();
@@ -4685,7 +4720,7 @@ function pickTwi(r){
   const e=expState(r.exp);
   if(e.k==="dead"){toast("TWI นี้หมดอายุแล้ว ("+fmtD(r.exp)+")","warn");return;}
   if(!S.colorLock)S.color=r.mill==="HRM"?HRM_C:HFM_C;
-  STAMPIDX=-1;PICKED=[];setTool("text");PENDING=r.twi;ACTIVETWI=r.twi;PENDNOTE=thkNote(r);syncProps();drawPlaceBar();
+  STAMPIDX=-1;PICKED=[];setTool("text");PENDING=r.twi;ACTIVETWI=r.twi;PENDNOTE=twiNote(r);syncProps();drawPlaceBar();
   noteUse(r.twi);drawCats();
   toast("คลิกบนแผนเพื่อวาง "+r.twi+(PENDNOTE?" · ใต้เลขจะเขียน “"+PENDNOTE+"”":""));
 }
