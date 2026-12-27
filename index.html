@@ -4146,7 +4146,7 @@ function bindCanvas(){
         const o={id:uid(),page:PAGE,type:"text",x,y:y+i*gap,text:code,font:S.font,size:S.size,
           bold:S.bold,italic:S.italic,underline:S.underline,
           color:S.colorLock?S.color:(r&&r.mill==="HRM"?HRM_C:HFM_C)};
-        OBJS.push(o);ids.push(o.id);noteUse(code);made.push([o,r]);
+        OBJS.push(o);ids.push(o.id);noteUse(code);made.push([o,r]);if(r)o.mill=r.mill;
       });
       made.forEach(([o,r])=>{const n=addNote(o,r);if(n)ids.push(n.id);});
       const g="g"+uid();ids.forEach(id=>{const o=OBJS.find(z=>z.id===id);if(o)o.grp=g;});
@@ -4156,7 +4156,7 @@ function bindCanvas(){
     }
     if(TOOL==="stamp"){
       const c=STAMPS[STAMPIDX]||DEF_STAMPS[0];
-      const o={id:uid(),page:PAGE,type:"stamp",x,y,...JSON.parse(JSON.stringify(c))};
+      const o={id:uid(),page:PAGE,type:"stamp",x,y,...JSON.parse(JSON.stringify(c))};o.font=docFontFor(o.text);loadFont(o.font);
       fitStamp(o);o.x=x-o.w/2;o.y=y-o.h/2;
       push();OBJS.push(o);setSel([o.id]);setTool("select");render();return;
     }
@@ -4196,6 +4196,7 @@ function bindCanvas(){
       const fresh=!PENDING;push();OBJS.push(o);setSel([o.id]);
       if(!fresh&&PENDNOTE&&ACTIVETWI===PENDING){   // รอบ 40: TWI ฝั่ง RM ที่เปลี่ยนความหนา → เขียนหมายเหตุใต้เลข TWI
         addNote(o,TWI.find(t=>t.twi===PENDING&&t.mill===PENDMILL)||findTWI(PENDING));}
+      if(!fresh&&ACTIVETWI===PENDING)o.mill=PENDMILL;
       if(fresh){                       // ข้อความเปล่า — วางครั้งเดียวแล้วพิมพ์ได้เลย
         PENDING="";setTool("select");render();drawCats();
         setTimeout(()=>editText(o),0);
@@ -5321,6 +5322,7 @@ function xlCommit(){
   const withExp=use.filter(r=>r.exp).length;
   XLROWS=[];
   toast(`นำเข้า ${use.length} รายการ (มีวันหมดอายุ ${withExp})`);
+  setTimeout(()=>{if(window.afterTwi){const g=$("#mgr");if(g&&PDFDOC)g.classList.remove("on");afterTwi();}},250);
 }
 let XLFILE=null;
 const catKey=r=>r.mill+"|"+(r.cat||"อื่น ๆ");
@@ -5560,13 +5562,28 @@ const stOf=()=>{const s=APS.sty||{},o={};
   for(const m of["HRM","HFM"]){o[m]=Object.assign({},STY0[m],{font:APS.font||"Chewy",size:APS.size||18},s[m]);if(!FONTS[o[m].font])o[m].font="Chewy";}
   return o;};
 const TWI_MIN=8;
+// ตัดจุดที่มี TWI เลขเดียวกัน (ฝั่งเดียวกัน) อยู่แล้วออก — ทั้งที่วางเอง โปรแกรมวาง และที่ติดมากับไฟล์ PDF
+function skipPlaced(chosen){
+  const gOf=new Map(planRows().map(x=>[x.r,x.g])),F=[];
+  const put=(code,page,x,y,mill,rg)=>{const r=rowAtY(page,x<PGSIZE[page-1][0]*.86?y-22:y),fx=r&&r.hfx?r.hfx-4:PGSIZE[page-1][0]*.72;
+    F.push({n:normCode(code),page,g:rg!=null?rg:r?gOf.get(r):-1,mill:mill||(r?(x<fx?"HRM":"HFM"):"")});};
+  for(const o of OBJS)if(isTwiText(o))put(o.text,o.page,o.x,o.y,o.mill,o.rg!=null&&Math.abs(o.y-o.ry)<30?o.rg:null);
+  BLOCKS.forEach((b,pi)=>{for(const l of PAGELINES[pi]||[])for(const q of l.parts)for(const c of String(q.s).match(CODERE)||[])put(c,b.page,q.x,PGSIZE[pi][1]-l.y,"");});
+  return chosen.map(it=>{const n=normCode(it.t.twi),m=it.t.mill==="HRM"?"HRM":"HFM",hit=F.filter(f=>f.n===n&&(!f.mill||f.mill===m));
+    if(it.hdr)return hit.some(f=>f.g===-1)?null:it;
+    const keep=[];let run=[];const flush=()=>{if(run.length&&!run.some(x=>hit.some(f=>f.g===x.g)))keep.push(...run);run=[];};
+    for(const x of it.rows){const p=run[run.length-1];if(p&&(x.g!==p.g+1||x.b.page!==p.b.page))flush();run.push(x);}flush();
+    return keep.length?Object.assign({},it,{rows:keep}):null;}).filter(Boolean);
+}
 async function autoPlace(chosen){
   const ST=stOf();
   for(const m of["HRM","HFM"]){await loadFont(ST[m].font);try{await document.fonts.load(`${ST[m].size}px ${cssFam(ST[m].font)}`);}catch(e){}}
   push();
   if(APS.clear)OBJS=OBJS.filter(o=>!o.auto);
-  let font=ST.HRM.font,sz=ST.HRM.size,szS=Math.round(sz*.87*10)/10;
-  const useMill=m=>{font=ST[m].font;sz=ST[m].size;szS=Math.round(sz*.87*10)/10;};
+  chosen=skipPlaced(chosen);if(!chosen.length){UNDO.pop();render();return 0;}
+  const had=new Set(OBJS.map(o=>o.id));
+  let font=ST.HRM.font,CM="",sz=ST.HRM.size,szS=Math.round(sz*.87*10)/10;
+  const useMill=m=>{CM=m;font=ST[m].font;sz=ST[m].size;szS=Math.round(sz*.87*10)/10;};
   const col=m=>{const s=ST[m==="HRM"?"HRM":"HFM"];return{t:s.tc,f:s.frame?s.fc:s.tc,frame:s.frame};};
   // 1) แยกเป็นช่วงต่อเนื่อง แล้วตัดตามหน้า
   const segs=[];
@@ -5579,7 +5596,7 @@ async function autoPlace(chosen){
     flush();
   }
   const add=o=>{o.id=uid();o.auto=true;OBJS.push(o);return o;};
-  const txt=(page,x,y,text,color,grp,size)=>add({page,type:"text",x,y,text,font,size,bold:false,italic:false,underline:false,color,grp});
+  const txt=(page,x,y,text,color,grp,size)=>add({page,type:"text",x,y,text,font,size,bold:false,italic:false,underline:false,color,grp,...(/^ALL ALLOY/.test(text)?{}:{mill:CM})});
   const ARW={};
   const arrow=(page,x,y1,y2,grp,c)=>{if(y2-y1<10)return;
     const L=ARW[page]=ARW[page]||[];                       // เส้นที่อยู่ใกล้กัน (ทับ/ต่อกัน) → เลื่อนออกทีละ 9pt
@@ -5597,15 +5614,18 @@ async function autoPlace(chosen){
     return Hp-(hi+8);};
   const lowest=(x,x0,x1,fb)=>{let lo=fb;
     for(const l of PAGELINES[x.b.page-1]||[]){if(l.y>=x.r.y-30||l.y<=x.r.y-x.b.pitch+24)continue;
-      if(l.parts.some(q=>q.s.trim()&&q.x>=x0&&q.x<x1)&&l.y<lo)lo=l.y;}return lo;};
+      if(l.parts.some(q=>q.s.trim()&&q.x>=x0&&q.x<x1)&&l.y<lo)lo=l.y;}
+    for(const o of OBJS){if(!had.has(o.id)||o.page!==x.b.page||!(o.type==="stamp"||o.type==="text")||o.linerSep||o.thkNote||o.grp==="seqnum")continue;
+      const b=bbox(o),y=H(x.b.page)-(b.y+b.h);if(b.x<x1&&b.x+b.w>x0&&y<x.r.y-24&&y>x.r.y-x.b.pitch&&y<lo)lo=y;}
+    return lo;};
   // จัดกลุ่มในจุดเดียวกัน: เรียงซ้าย→ขวา เต็มแล้วขึ้นแถวใหม่ · ทุกกลุ่มใช้ขนาดเดียวกัน
   const dsz=v=>Math.max(7,Math.round(v*.62*10)/10);
   const dW=(t,v)=>measure({text:t,font:"NSTL",size:dsz(v),bold:true,italic:false})+3;
-  const DET={},dl=t=>DET[t]||[];
-  const layout=(groups,v,c,maxW)=>{const cw=mw(groups.flatMap(g=>g.codes),v);let x=0,y=0,sh=0,W=0;const pos=[];
+  const DET={},dl=t=>CM==="HFM"?[]:DET[t]||[],nw=(t,v)=>CM==="HFM"&&DET[t]?dW(DET[t][0],v)+5:0,gW=(codes,v)=>Math.max(...codes.map(t=>mw([t],v)+nw(t,v)));
+  const layout=(groups,v,c,maxW)=>{const cw=gW(groups.flatMap(g=>g.codes),v);let x=0,y=0,sh=0,W=0;const pos=[];
     for(const g of groups){const n=g.codes.length,cc=Math.min(c,n),rows=Math.ceil(n/cc);
       const dets=g.codes.flatMap(dl),cH=v*.95+Math.max(...g.codes.map(t=>dl(t).length))*dsz(v)*1.2;
-      const colW=Math.max(cc>1?cw:mw(g.codes,v),...dets.map(d=>dW(d,v)));
+      const colW=Math.max(cc>1?cw:gW(g.codes,v),...dets.map(d=>dW(d,v)));
       const w=cc*colW+(cc-1)*8,h=cc===1?g.codes.reduce((a,t)=>a+v*.95+dl(t).length*dsz(v)*1.2,6):rows*cH+6;g._cH=cH;g._colW=colW;
       if(x>0&&x+w+8>maxW){y+=sh+3;x=0;sh=0;}
       pos.push({g,x,y,w,h,rows});x+=w+16;sh=Math.max(sh,h);W=Math.max(W,x-8);}
@@ -5625,13 +5645,13 @@ async function autoPlace(chosen){
       let acc=y+2;
       g.codes.forEach((t,i)=>{const one=p.rows===g.codes.length,cx=x+Math.floor(i/p.rows)*(g._colW+8),cy=one?acc:y+2+(i%p.rows)*g._cH;
         if(one)acc+=s*.95+dl(t).length*ds*1.2;
-        txt(pg,cx,cy+s*.86,t,c.t,grp,s);
+        txt(pg,cx,cy+s*.86,t,c.t,grp,s);{const q=OBJS[OBJS.length-1];q.rg=g.s.g;q.ry=q.y;}
+        if(nw(t,s))add({page:pg,type:"text",x:cx+mw([t],s)+5,y:cy+s*.82,text:DET[t][0],font:"NSTL",size:ds,bold:true,italic:false,underline:false,color:c.t,grp,thkNote:1});
         dl(t).forEach((d,q)=>add({page:pg,type:"text",x:cx,y:cy+s*.95+ds*(.95+q*1.2),text:d,font:"NSTL",size:ds,bold:true,italic:false,underline:false,color:c.t,grp,thkNote:1}));});
       box(pg,x-4,y,p.w+8,p.h,grp,c.f,c.frame);             // พื้นขาวเสมอ (ไม่มีกรอบ = ขอบขาว)
       if(g.e.g>g.s.g)arrow(pg,arrowAt(p.w,k,x),y+p.h,rowBot(g.e),grp,c.f);});};
   // แยก RM/FM เพราะ TWI เลขเดียวกันอยู่ได้ทั้งสองฝั่ง
-  const fillDet=m=>{for(const k in DET)delete DET[k];if(m!=="HRM")return;
-    for(const it of chosen){if(it.t.mill!=="HRM"||it.hdr)continue;const d=twiNote(it.t,it.rows[0]&&it.rows[0].r)||twiDetail(it.t);if(d)DET[it.t.twi]=d.split(/ (?=\+ )/);}};
+  const fillDet=m=>{for(const k in DET)delete DET[k];for(const it of chosen){if((it.t.mill==="HRM")!==(m==="HRM")||it.hdr)continue;const d=twiNote(it.t,it.rows[0]&&it.rows[0].r)||twiDetail(it.t);if(d)DET[it.t.twi]=m==="HRM"?d.split(/ (?=\+ )/):[d];}};
   const pages=[...new Set(segs.map(s=>s.page))].sort((a,b)=>a-b);
   let placed=0;
   for(const pg of pages){
@@ -5652,7 +5672,7 @@ async function autoPlace(chosen){
       const r=g.s.r,len=g.e.g-g.s.g+1;
       const RX=Math.min(Wp*.975,Wp-PSAFE),lt=Hp-(r.y+15)-szS*.86-2,lx=Wp*.89,lf=fit([g],szS,RX-lx,(Hp-r.y+18)-lt,1);   // ขวาตรงกรอบตาราง
       if(g.s.g>laneBusyTo&&lf.ok&&lf.s>=11){            // กล่องมุมขวา — ถ้าเลขเยอะจนต้องย่อมาก ย้ายไปใต้ ★Supply แทน
-        const bx=Math.max(lx,RX-mw(g.codes,lf.s)-4);
+        const bx=Math.max(lx,RX-gW(g.codes,lf.s)-4);
         stack(pg,[g],bx,lt,lf,cF,()=>bx+8);placed+=g.codes.length;laneBusyTo=g.e.g;laneStart=g.s.g;
       }else if(laneStart===g.s.g&&len>=3&&g.s.g>sideBusyTo&&!G.some(o=>o!==g&&o.s.g===g.s.g&&o!==G.find(q=>q.s.g===g.s.g))){
         const x=Wp*.812,top=Hp-lowest(g.s,r.hfx,Wp*.975,r.spy)+3;
@@ -5686,6 +5706,7 @@ async function autoPlace(chosen){
       for(const l of L){if(Hp-l.y>tblTop)continue;
         for(const q of l.parts){if(!q.s.trim()||OBJS.some(o=>o.auto&&o.text===q.s.trim()))continue;
           if(q.x>Wp*.8)xR=Math.min(xR,q.x-12);else x0=Math.max(x0,q.x+(q.w||q.s.length*5)+18);}}
+      for(const o of OBJS)if(o.page===pg&&o.type==="shape"&&(o.linerSep||(o.auto&&had.has(o.id)))&&o.y<tblTop-4&&o.x+o.w<Wp*.8)x0=Math.max(x0,o.x+o.w+12);
       const boxes=[["HRM","RM"],["HFM","FM"]].map(([m,lab])=>({m,lab,codes:HD.filter(i=>(i.t.mill==="HRM")===(m==="HRM")).map(i=>i.t.twi)})).filter(x=>x.codes.length);
       const top=6,maxH=tblTop-top-2;
       let v=Math.max(ST.HRM.size,ST.HFM.size);
@@ -5702,10 +5723,6 @@ async function autoPlace(chosen){
       if(total(v)>xR-x0+.5)tight.push({r:{seq:"หัวกระดาษ"}});
     }
   }
-  // หมายเหตุสั้นฝั่ง FM — เขียนเฉพาะจุดที่มีที่ว่าง ไม่ทับข้อความอื่น
-  for(const o of OBJS.filter(o=>o.auto&&o.type==="text"&&!o.thkNote&&o.color===col("HFM").t)){
-    const r=TWI.find(t=>t.mill!=="HRM"&&t.twi===o.text);if(!r||(chosen.find(c=>c.t===r)||{}).hdr)continue;
-    const n=addNote(o,r,true);if(n){n.auto=true;n.grp=o.grp;}}
   // ลำดับชั้น: เส้นลูกศรอยู่ล่างสุด → กล่องพื้นขาว → เลข TWI บนสุด (เส้นไม่ขีดทับเลข)
   {const rank=o=>o.type==="line"?0:o.type==="shape"?1:2,A=OBJS.filter(o=>o.auto),B=OBJS.filter(o=>!o.auto);
    OBJS=B.concat(A.map((o,i)=>[o,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]));}
@@ -6038,6 +6055,11 @@ function annotCut(){                               // อ่าน Cut Length �
   let prev=null;for(const b of BLOCKS)for(const r of b.list){if(r.cancel)continue;     // แถวต่อ Liner ที่ไม่มี Cut length → ใช้ของแถวก่อนหน้า
     if(r.cutLen==null&&r.linerCont&&prev&&prev.cutLen!=null)r.cutLen=prev.cutLen;prev=r;}}
 let SEPG=Object.assign({on:true,label:"สลับ Alloy"},fetchS("twi.sepgen")||{});if(!SEPG.label||SEPG.label==="เปลี่ยนถัง")SEPG.label="สลับ Alloy"; // รอบ 42
+function sepX(pi,yy,w,x0){                        // เลื่อนป้ายไปทางขวาจนพ้นตัวหนังสือเดิมบนแผน
+  const H=PGSIZE[pi][1],W=PGSIZE[pi][0];let x=x0+10;
+  const T=[];for(const l of PAGELINES[pi]||[]){const y=H-l.y;if(y<yy-17||y>yy+9)continue;for(const q of l.parts)if(q.s.trim())T.push([q.x,q.x+(q.w||q.s.length*5)]);}
+  T.sort((a,b)=>a[0]-b[0]);for(const [a,b] of T)if(a<x+w+4&&b>x-4)x=b+8;
+  return x+w<W*.97?x:x0+10;}
 function linerSeps(){                              // เส้นคั่นเมื่อ Alloy เปลี่ยน: กลุ่ม Liner (ป้ายชื่อ Alloy) / งานทั่วไป (ป้าย “สลับ Alloy”)
   OBJS=OBJS.filter(o=>!o.linerSep);let n=0;
   const all=[];BLOCKS.forEach((b,pi)=>b.list.forEach(r=>{if(!r.cancel)all.push({r,pi,b});}));
@@ -6046,10 +6068,10 @@ function linerSeps(){                              // เส้นคั่น�
     if(String(A.r.alloy||"").toUpperCase()===String(B.r.alloy||"").toUpperCase()&&!(lA&&lB&&A.r.cutLen!==B.r.cutLen))continue;
     if(!lA&&!lB&&SEPG.on){                         // งานทั่วไป
       const pi=B.pi,H=PGSIZE[pi][1],W=PGSIZE[pi][0],yy=H-(A.pi===B.pi?(A.r.y-74+B.r.y+23)/2:B.r.y+30),x0=W*.04,grp="gsep"+uid();
-      const lab=SEPG.label||"สลับ Alloy",fs=9,tw=measure({text:lab,font:"NSTL",size:fs,bold:true,italic:false});
+      const lab=SEPG.label||"สลับ Alloy",fs=9,tw=measure({text:lab,font:"NSTL",size:fs,bold:true,italic:false}),lx=sepX(pi,yy,tw+14,x0);
       OBJS.push({id:uid(),page:pi+1,type:"line",x:x0,y:yy,x2:W*.985,y2:yy,stroke:"#D7261E",strokeW:2.4,dash:true,head1:"none",head2:"none",elbow:false,linerSep:true,genSep:true,grp});
-      OBJS.push({id:uid(),page:pi+1,type:"shape",shape:"rect",x:x0+10,y:yy-fs*1.6-1,w:tw+14,h:fs*1.6,fillOn:true,fill:"#D7261E",fillOpacity:1,stroke:"#D7261E",strokeW:1,dash:false,linerSep:true,genSep:true,grp});
-      OBJS.push({id:uid(),page:pi+1,type:"text",x:x0+17,y:yy-fs*.45-1,text:lab,font:"NSTL",size:fs,bold:true,italic:false,underline:false,color:"#FFFFFF",linerSep:true,genSep:true,grp});
+      OBJS.push({id:uid(),page:pi+1,type:"shape",shape:"rect",x:lx,y:yy-fs*1.6-1,w:tw+14,h:fs*1.6,fillOn:true,fill:"#D7261E",fillOpacity:1,stroke:"#D7261E",strokeW:1,dash:false,linerSep:true,genSep:true,grp});
+      OBJS.push({id:uid(),page:pi+1,type:"text",x:lx+7,y:yy-fs*.45-1,text:lab,font:"NSTL",size:fs,bold:true,italic:false,underline:false,color:"#FFFFFF",linerSep:true,genSep:true,grp});
       n++;continue;}
     if(!lA||!lB)continue;
     const pi=B.pi,H=PGSIZE[pi][1],W=PGSIZE[pi][0];
@@ -6059,10 +6081,10 @@ function linerSeps(){                              // เส้นคั่น�
     OBJS.push({id:uid(),page:pi+1,type:"line",x:x0,y:yy,x2:W*.985,y2:yy,stroke:"#1E1E1C",strokeW:2,dash:true,
       head1:"none",head2:"none",elbow:false,linerSep:true,grp});
     let cnt=0;for(let k=i+1;k<all.length&&isLinerish(all[k].r)&&String(all[k].r.alloy||"").toUpperCase()===String(B.r.alloy||"").toUpperCase()&&all[k].r.cutLen===B.r.cutLen;k++)cnt++;
-    const lab=B.r.cutLen!=null?`${B.r.alloy} (${B.r.cutLen} mm) : ${cnt} แท่ง`:`${B.r.alloy} : ${cnt} แท่ง`,fs=9,tw=measure({text:lab,font:"NSTL",size:fs,bold:true,italic:false});
-    OBJS.push({id:uid(),page:pi+1,type:"shape",shape:"rect",x:x0+10,y:yy-fs*1.6-1,w:tw+14,h:fs*1.6,fillOn:true,fill:"#1E1E1C",fillOpacity:1,
+    const lab=B.r.cutLen!=null?`${B.r.alloy} (${B.r.cutLen} mm) : ${cnt} แท่ง`:`${B.r.alloy} : ${cnt} แท่ง`,fs=9,tw=measure({text:lab,font:"NSTL",size:fs,bold:true,italic:false}),lx=sepX(pi,yy,tw+14,x0);
+    OBJS.push({id:uid(),page:pi+1,type:"shape",shape:"rect",x:lx,y:yy-fs*1.6-1,w:tw+14,h:fs*1.6,fillOn:true,fill:"#1E1E1C",fillOpacity:1,
       stroke:"#1E1E1C",strokeW:.5,dash:false,linerSep:true,grp});
-    OBJS.push({id:uid(),page:pi+1,type:"text",x:x0+17,y:yy-fs*.45-1,text:lab,font:"NSTL",size:fs,bold:true,italic:false,underline:false,color:"#FFFFFF",linerSep:true,grp});
+    OBJS.push({id:uid(),page:pi+1,type:"text",x:lx+7,y:yy-fs*.45-1,text:lab,font:"NSTL",size:fs,bold:true,italic:false,underline:false,color:"#FFFFFF",linerSep:true,grp});
     n++;}
   return n;
 }
@@ -6121,7 +6143,7 @@ function isLinerRow(it){
 function seqCompute(){
   const rows=[];
   let n=parseInt($("#sqStart").value,10)||1;
-  let ln=parseInt($("#sqLiner").value,10)||1;
+  let ln=1;
   for(const b of BLOCKS)for(const it of b.list){
     const isLiner=isLinerRow(it);
     let num=null;
@@ -6140,8 +6162,8 @@ function runSeq(){
     const base={id:uid(),page:r.b.page,grp:"seqnum",text:String(r.num),font:SQ.font,size:SQ.size,
       color:SQ.color,bold:false,italic:false,underline:false};
     if(r.isLiner){
-      const o={...base,type:"stamp",x,y,frame:"rect",stroke:SQ.color,strokeW:Math.max(1,SQ.size*.045),
-        fillOn:false,fill:"#ffffff",fillOpacity:1};
+      const o={...base,type:"stamp",x,y,frame:"rect",stroke:SQ.color,strokeW:1,color:"#FFFFFF",
+        fillOn:true,fill:SQ.color,fillOpacity:1};
       o.w=measure({...o,bold:false,italic:false})+SQ.size*.55;o.h=SQ.size*1.42;
       o.x=x-SQ.size*.28;o.y=y-o.h/2-SQ.size*.35;
       OBJS.push(o);
@@ -7367,26 +7389,30 @@ $("#sqLinerRow").style.display=SQ.sepLiner?"":"none";
 (function r10(){
   let FILEFONT=null;
   const pick=()=>{const pool=FONTPOOL.filter(k=>k!==FILEFONT);return pool[Math.floor(Math.random()*pool.length)]||"Chewy";};
-  const isFF=o=>o.type==="text"&&(o.grp==="seqnum"||isTwiText(o)||/^ALL ALLOY \(/.test(o.text||""));
+  const TH=/[\u0E00-\u0E7F]/;
+  const isFF=o=>(o.type==="text"||o.type==="stamp")&&!o.thkNote&&!o.linerSep&&!o.startStamp&&!TH.test(o.text||"");
+  window.docFont=()=>{const k=fetchS("twi.docfont");return k&&FONTS[k]&&!FONTS[k].hidden?k:(FONTPOOL.includes("Chewy")?"Chewy":FONTPOOL[0]);};
+  window.docFontFor=t=>TH.test(t||"")?"NSTL":(FILEFONT||docFont());
+  const refit=o=>{if(o.type!=="stamp")return;const cx=o.x+o.w/2;if(o.grp==="seqnum")o.w=measure({...o,bold:false,italic:false})+o.size*.55;else fitStamp(o);if(o.grp!=="seqnum")o.x=cx-o.w/2;};
   // ใช้ฟอนต์ของไฟล์กับ เลข TWI / เลขลำดับ / หัว ALL ALLOY ที่มีอยู่ + ค่าตั้งต้นของการวางครั้งต่อไป
   window.applyFileFont=function(k,quiet){if(!FONTS[k])return;FILEFONT=k;loadFont(k);
     SQ.font=k;S.font=k;APS.font=k;APS.sty=APS.sty||{};
     ["HRM","HFM"].forEach(m=>{APS.sty[m]=Object.assign({},APS.sty[m]||{},{font:k});});
-    try{store("twi.seqcfg",SQ);store("twi.style",S);store("twi.autoplace2",APS);}catch(e){}
-    let n=0;OBJS.forEach(o=>{if(isFF(o)&&o.font!==k){o.font=k;n++;}});
-    document.fonts.load(`20px ${cssFam(k)}`).catch(()=>{}).then(()=>{render();syncProps();});
+    try{store("twi.docfont",k);store("twi.seqcfg",SQ);store("twi.style",S);store("twi.autoplace2",APS);}catch(e){}
+    let n=0;OBJS.forEach(o=>{if(isFF(o)&&o.font!==k){if(o.auto&&o.type==="text"&&!o.w0){o.w0=measure(o);o.s0=o.size;}o.font=k;n++;}});
+    document.fonts.load(`20px ${cssFam(k)}`).catch(()=>{}).then(()=>{if(FILEFONT!==k)return;OBJS.forEach(o=>{if(!isFF(o))return;refit(o);if(o.w0){const w=measure({...o,size:o.s0});o.size=Math.round(o.s0*Math.min(1,o.w0/w)*10)/10;}});render();syncProps();});
     if(!quiet)toast("ฟอนต์ทั้งไฟล์: "+FONTS[k].label);return n;};
   // เปิดไฟล์ใหม่ = สุ่มฟอนต์ใหม่
   const bt=buildThumbs;let lastDoc=null;
-  buildThumbs=async function(){if(PDFDOC&&PDFDOC!==lastDoc){lastDoc=PDFDOC;applyFileFont(pick(),true);}return bt.apply(this,arguments);};
+  buildThumbs=async function(){if(PDFDOC&&PDFDOC!==lastDoc){lastDoc=PDFDOC;applyFileFont(docFont(),true);}return bt.apply(this,arguments);};
   // กดวางอัตโนมัติ = สุ่มใหม่ก่อนเปิดหน้าต่างเลือกกรอบ/สี (ยังเปลี่ยนเองในหน้าต่างนั้นได้)
   const os=openStyle;
-  openStyle=function(){const k=pick();APS.sty=APS.sty||{};["HRM","HFM"].forEach(m=>{APS.sty[m]=Object.assign({},APS.sty[m]||{},{font:k});});
+  openStyle=function(){const k=docFont();APS.sty=APS.sty||{};["HRM","HFM"].forEach(m=>{APS.sty[m]=Object.assign({},APS.sty[m]||{},{font:k});});
     APS.font=k;loadFont(k);return os.apply(this,arguments);};
   // วางเสร็จ → ทั้งไฟล์ใช้ฟอนต์เดียวกับเลข TWI ฝั่ง HRM
   const ap=autoPlace;
   autoPlace=async function(){const r=await ap.apply(this,arguments);try{applyFileFont(stOf().HRM.font,true);}catch(e){}return r;};
-  if(PDFDOC){lastDoc=PDFDOC;applyFileFont(pick(),true);}
+  if(PDFDOC){lastDoc=PDFDOC;applyFileFont(docFont(),true);}
 })();
 
 /* ==================== รอบ 12: ฟอร์มแก้เงื่อนไข TWI (ไม่ต้องจำรูปแบบ) + ส่งออก/นำเข้าเงื่อนไขที่แก้ ==================== */
@@ -8025,15 +8051,6 @@ function showReadCheck(){
   // “เปิดงานที่บันทึกไว้ (.json)” ย้ายเข้าเมนู ⋯
   const ow=$("#btnOpenWork"),menu=$("#hdMenu");
   if(ow)ow.style.display="none";
-  // ใส่เลขลำดับให้เองตอนเปิดแผนใหม่ (ถ้ายังไม่มีเลข) — ปุ่มเดิมยังกดซ้ำได้
-  let lastKey="";
-  setInterval(()=>{try{
-    if(typeof PDFDOC==="undefined"||!PDFDOC||!NPAGES)return;
-    const key="#"+OPENN;
-    if(key===lastKey)return;lastKey=key;
-    setTimeout(()=>{try{if("#"+OPENN!==key||OBJS.some(o=>o.grp==="seqnum"))return;const d0=planDirty();runSeqQuiet();if(!d0)planClean();
-      if(typeof toast==="function")toast("ใส่เลขลำดับการรีดให้แล้ว · ปรับได้ในขั้นที่ 3");}catch(e){}},1600);
-  }catch(e){}},700);
   // จำหมวด TWI ที่เปิดล่าสุด
   try{const c=localStorage.getItem("twi.opencat");if(c&&typeof OPENCAT!=="undefined"&&!OPENCAT){OPENCAT=c;if(typeof drawCats==="function")drawCats();}}catch(e){}
   let lastCat=null;setInterval(()=>{try{if(OPENCAT!==lastCat){lastCat=OPENCAT;if(OPENCAT)localStorage.setItem("twi.opencat",OPENCAT);}}catch(e){}},1000);
@@ -8486,6 +8503,212 @@ ${Q}#left .fileCard .badge{width:38px!important;height:38px!important;flex:none!
 
   /* ---- ปิดโปรแกรมทั้งที่ยังไม่ได้บันทึก ---- */
   window.addEventListener("beforeunload",e=>{if(planDirty()){e.preventDefault();e.returnValue="ยังไม่ได้บันทึกแผน จะปิดเลยไหม";return e.returnValue;}});
+})();
+
+/* ==================== รอบ 47: ลำดับใหม่ — เปิดแผน → ถามเลขลำดับ → นำเข้า TWI → วางตัวที่เปลี่ยนค่าให้เอง · ฟอนต์เดียวทั้งเอกสาร · ใช้พื้นที่เต็มจอ ==================== */
+(function r47(){
+  const $=q=>document.querySelector(q);
+  const Q='html:not(#a):not(#b):not(#c) body:not(#_):not(#__):not(#___) ';
+  const css=document.createElement("style");css.id="r47Css";
+  css.textContent=`
+${Q}#left{width:var(--lw47,252px)!important}
+${Q}#center{left:calc(96px + var(--lw47,252px))!important}
+/* ขั้นตรวจแผนเอาออก */
+${Q}#bTabs button[data-n="5"],${Q}#checkRun,${Q}#sqLinerRow,${Q}header #btnOverwrite{display:none!important}
+${Q}#bTabs button .r43n{display:block!important}
+${Q}#b45over[hidden]{display:none!important}
+@media (max-width:1559px){${Q}#b45over{width:32px!important;padding:0!important;font-size:0!important}}
+@media (max-width:1439px){${Q}.g45 .dSel{width:80px!important}}
+@media (max-width:1330px){${Q}.g45 .dSel{width:58px!important}}
+/* แผงซ้ายกว้าง: รายการ TWI ซ้าย · ค้นหา/สถานะ ขวา */
+${Q}.wide47 #paneTwi{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)!important;grid-template-rows:auto auto auto auto 1fr!important;gap:10px!important;align-items:start!important}
+${Q}.wide47 #paneTwi>*{margin:0!important;grid-column:2;width:100%!important;min-width:0!important;box-sizing:border-box!important}
+${Q}.wide47 #paneTwi>#millTabs{grid-column:1;grid-row:1}
+${Q}.wide47 #paneTwi>#catList{grid-column:1;grid-row:2/span 4}
+${Q}.wide47 #paneTwi>.search{grid-row:1;height:42px!important}
+/* การ์ดบอกว่าวางอะไรให้แล้ว */
+${Q}#val47{display:block;padding:11px 12px;border-radius:14px;background:#E3F2FD;color:#0B2545;font:500 13px/1.55 'NSTL'}
+${Q}#val47[hidden]{display:none}
+${Q}#val47 b{font-weight:800}
+${Q}#val47 div{margin-top:7px;padding-top:7px;border-top:1px solid #BBDEFB}
+${Q}#val47 button{display:inline-flex;align-items:center;height:30px;margin:5px 6px 0 0;padding:0 10px;border:0;border-radius:9px;background:#fff;color:#0D47A1;font:700 12.5px/1 'NSTL';cursor:pointer}
+/* หน้าต่างถาม */
+${Q}.modal.ask47{padding:0!important}
+${Q}.ask47 .box{max-width:560px!important;width:calc(100vw - 32px)!important;height:auto!important;max-height:92vh!important;margin:4vh auto 0!important;padding:22px 24px!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;gap:12px!important;overflow:auto!important}
+${Q}.ask47 h2{margin:0!important;font:800 22px/1.4 'NSTL'!important;color:#0B2545!important}
+${Q}.ask47 p{margin:0!important;font:500 14px/1.6 'NSTL'!important;color:#4E6688!important}
+${Q}.ask47 label{font:700 14px/1.5 'NSTL';color:#0B2545}
+${Q}.ask47 #n47{width:100%!important;height:58px!important;box-sizing:border-box!important;border:2px solid #90CAF9!important;border-radius:14px!important;background:#fff!important;text-align:center!important;font-size:30px!important;color:#0B2545!important;outline:0}
+${Q}.ask47 #n47:focus{border-color:#1976D2!important}
+${Q}.ask47 .fo47{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-height:222px;overflow:auto;padding:3px}
+${Q}.ask47 .fo47 button{height:66px!important;padding:4px!important;border:0!important;border-radius:12px!important;background:#EEF6FE!important;color:#1F3864!important;box-shadow:none!important;cursor:pointer;min-width:0;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
+${Q}.ask47 .fo47 button span{font-size:23px;line-height:1.2;white-space:nowrap}
+${Q}.ask47 .fo47 button small{font:600 11px/1.3 'NSTL';color:#4E6688;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+${Q}.ask47 .fo47 button[aria-checked="true"]{background:#1565C0!important;color:#fff!important}
+${Q}.ask47 .fo47 button[aria-checked="true"] small{color:#E3F2FD}
+${Q}.ask47 .sum47{padding:9px 12px;border-radius:12px;background:#E3F2FD;font:600 13.5px/1.6 'NSTL';color:#0B2545}
+${Q}.ask47 .in47{min-height:0;overflow:auto}
+${Q}.ask47 .ft47{flex:none;display:flex;gap:10px;justify-content:flex-end}
+${Q}.ask47 .ft47 button{height:48px!important;padding:0 20px!important;border:0!important;border-radius:13px!important;font:700 15.5px/1 'NSTL'!important;cursor:pointer;white-space:nowrap}
+${Q}.ask47 .ft47 .go{flex:1;background:linear-gradient(180deg,#1E5BB8,#0D47A1)!important;color:#fff!important}
+${Q}.ask47 .ft47 .go:disabled{background:#C9D8EA!important;color:#5B7088!important;cursor:default}
+${Q}.ask47 .ft47 .no{background:#EEF6FE!important;color:#0D47A1!important}
+${Q}.ask47 button:focus-visible{outline:3px solid #0D47A1!important;outline-offset:2px}
+${Q}.ask47 .art45{width:210px!important}
+@media (max-width:560px){${Q}.ask47 .fo47{grid-template-columns:repeat(2,minmax(0,1fr))}}
+`;
+  document.head.appendChild(css);
+
+  /* ---- ฟอนต์เดียวทั้งเอกสาร ---- */
+  {const df=$("#dFont");if(df)df.addEventListener("change",e=>applyFileFont(e.target.value,true));}
+  {const th=document.querySelectorAll("#stampBody");const u=stampCfgUI;stampCfgUI=function(){const r=u.apply(this,arguments);
+    document.querySelectorAll('#stampBody select[data-f="font"]').forEach(s=>{const f=s.closest(".fld");if(f)f.style.display="none";});return r;};}
+
+  /* ---- เลขขั้นบนราว: 1 เปิดแผน · 2 เลขลำดับ · 3 TWI · 4 ปกแผน · 5 พิมพ์ ---- */
+  const tab=n=>$(`#bTabs button[data-n="${n}"]`);
+  if(tab(2)&&tab(3))tab(2).before(tab(3));
+  [[tab(1),1,"เปิดแผน"],[tab(3),2,"เลขลำดับ"],[tab(2),3,"รายการ TWI"],[$("#cvTab"),4,"ปกแผน"],[$("#r43Print"),5,"พิมพ์ (Ctrl+P)"]].forEach(([b,n,t])=>{if(!b)return;
+    let e=b.querySelector(".r43n");if(!e){e=document.createElement("em");e.className="r43n";b.prepend(e);b.style.position="relative";}e.textContent=n;b.title="ขั้นที่ "+n+" · "+t;});
+
+  /* ---- ลายพื้นหลัง PDF ย้ายไปเมนู ⋯ ---- */
+  {const c=$("#cardBg"),menu=$("#hdMenu");if(c&&menu){const m=document.createElement("div");m.className="modal ask47";m.id="bg47";
+    m.innerHTML='<div class="box" role="dialog" aria-label="ลายพื้นหลัง PDF"><h2>ลายพื้นหลัง PDF</h2><div class="in47"></div><div class="ft47"><button class="go" type="button">เสร็จ</button></div></div>';document.body.appendChild(m);
+    const f=c.closest(".r39Fold");m.querySelector(".in47").appendChild(c);if(f)f.remove();const h=c.querySelector("h3");if(h)h.style.display="none";
+    m.querySelector(".go").onclick=()=>m.classList.remove("on");m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("on");});
+    const b=document.createElement("button");b.type="button";b.className="hbtn";b.innerHTML='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.500h14v15H5zM5 14l4-4 4 4 2.500-2.500L19 15"/></svg><span>ลายพื้นหลัง PDF</span>';
+    b.onclick=()=>m.classList.add("on");menu.appendChild(b);}}
+
+  /* ---- ทับไฟล์เดิม: ปุ่มชุดเดียวกับข้างๆ ---- */
+  {const o=$("#btnOverwrite"),g=$("#g45out");if(o&&g){const b=document.createElement("button");b.type="button";b.id="b45over";b.className="b45";b.title="เขียนทับไฟล์ PDF ต้นฉบับ";b.setAttribute("aria-label","ทับไฟล์เดิม");
+    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.500h11l3 3v12H5zM8.500 19.500v-6h7v6M8.500 4.500v4h5v-4"/></svg>ทับไฟล์เดิม';
+    b.onclick=()=>saveOverwrite();$("#b45pdf").after(b);const s=()=>{b.hidden=!PDFDOC||!(FILEHANDLE||FILEPATH);};s();setInterval(s,400);}}
+
+  /* ---- ใช้พื้นที่ให้คุ้ม: แผนใหญ่เท่าที่ยังเห็นเต็มหน้า ที่เหลือให้แผงซ้าย ---- */
+  let auto=true;const MAXZ=110;
+  let wide=false;const pane=()=>{const p=$("#paneTwi");if(p){const v=wide?"grid":"flex";if(p.style.display!==v)p.style.setProperty("display",v,"important");}};setInterval(pane,400);
+  const layout=()=>{const st=$("#stage"),z=PGSIZE[0];let lw=300;
+    if(PDFDOC&&z){const h=st.clientHeight-2,p=Math.min(MAXZ,Math.floor(100*h/(z[1]*ZBASE)));lw=innerWidth-96-12-4-Math.ceil(z[0]*ZBASE*p/100)-2;}
+    lw=Math.round(Math.max(252,Math.min(640,lw)));if(!PDFDOC)lw=Math.min(lw,Math.max(252,innerWidth*.22));
+    document.body.style.setProperty("--lw47",lw+"px");$("#left").classList.toggle("wide47",lw>=470);wide=lw>=470;pane();};
+  window.fitPage=()=>{layout();auto=true;const st=$("#stage"),z=PGSIZE[0];if(!st||!z)return 67;
+    return Math.max(45,Math.min(MAXZ,Math.floor(100*Math.min((st.clientWidth-2)/z[0],(st.clientHeight-2)/z[1])/ZBASE)));};
+  ["#zin","#zout","#z100"].forEach(k=>{const b=$(k);if(b)b.addEventListener("click",()=>{auto=false;});});
+  layout();let rt=0;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{const a=auto;layout();if(PDFDOC&&a){zoomTo(fitPage());showPage();}},180);});
+
+  /* ---- หน้าต่างที่ 1: เลขลำดับ ---- */
+  const modal=html=>{document.querySelectorAll(".modal.flow47").forEach(m=>m.remove());const m=document.createElement("div");m.className="modal on ask47 flow47";m.innerHTML=`<div class="box" role="dialog" aria-modal="true">${html}</div>`;document.body.appendChild(m);return m;};
+  window.askSeq=()=>{if(!PDFDOC)return;
+    SQ.linerStart=1;const li=$("#sqLiner");if(li)li.value=1;
+    let font=docFont();FONTPOOL.forEach(k=>{try{loadFont(k);}catch(e){}});
+    const rows=seqCompute(),nl=rows.filter(r=>r.isLiner&&r.num!=null).length,nm=rows.filter(r=>!r.isLiner&&r.num!=null).length,sk=rows.filter(r=>r.num==null).length;
+    const m=modal(`<h2>เลขลำดับการรีด</h2><label for="n47">แผนนี้เริ่มที่ลำดับที่เท่าไหร่</label>
+      <input id="n47" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="เช่น 1">
+      <div class="sum47" role="status"></div>
+      <label id="fl47">ฟอนต์ ใช้เหมือนกันทั้งเลขลำดับและเลข TWI</label>
+      <div class="fo47" role="radiogroup" aria-labelledby="fl47">${FONTPOOL.map(k=>`<button type="button" role="radio" data-k="${k}" aria-checked="${k===font}"><span style="font-family:${esc(cssFam(k)).replace(/&quot;/g,"'")}!important">45 PT-HR</span><small>${esc(FONTS[k].label)}</small></button>`).join("")}</div>
+      <div class="ft47"><button type="button" class="no">ข้ามไปก่อน</button><button type="button" class="go" disabled>ยืนยัน รันเลขลำดับ</button></div>`);
+    const inp=m.querySelector("#n47"),go=m.querySelector(".go"),sum=m.querySelector(".sum47");
+    const val=()=>{const v=inp.value.trim();return /^\d{1,4}$/.test(v)&&+v>0?+v:0;};
+    const upd=()=>{const v=val();go.disabled=!v;
+      sum.textContent=(v&&nm?`รันเลข ${v} ถึง ${v+nm-1}`:`แผนนี้มี ${nm} แท่ง`)+(nl?` · Liner ${nl} แท่ง เริ่มที่ 1`:"")+(sk?` · ข้าม Cancel ${sk} แท่ง`:"");
+      inp.style.setProperty("font-family",cssFam(font),"important");};
+    m.querySelector(".fo47").onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;font=b.dataset.k;m.querySelectorAll("[data-k]").forEach(x=>x.setAttribute("aria-checked",x===b));upd();};
+    const end=()=>{bye48(m);setTimeout(askTwi,250);};
+    const ok=async()=>{const v=val();if(!v)return;go.disabled=true;try{await document.fonts.load(`20px ${cssFam(font)}`);}catch(e){}
+      applyFileFont(font,true);SQ.start=v;$("#sqStart").value=v;runSeqQuiet();end();};
+    go.onclick=ok;inp.oninput=()=>{inp.value=inp.value.replace(/\D/g,"");upd();};
+    m.querySelector(".no").onclick=()=>{applyFileFont(font,true);end();};
+    m.addEventListener("keydown",e=>{e.stopPropagation();if(e.key==="Enter"&&e.target===inp){e.preventDefault();ok();}});
+    upd();setTimeout(()=>inp.focus(),60);};
+
+  /* ---- หน้าต่างที่ 2: นำเข้า TWI ---- */
+  const askTwi=()=>{if(!PDFDOC)return;if(TWI.length){afterTwi();return;}
+    const m=modal(`${ART45.noTwi}<h2 style="text-align:center">นำเข้ารายการ TWI</h2><p style="text-align:center">เลือกไฟล์ Excel ล่าสุด ตัวที่ให้เปลี่ยนความหนา ความกว้าง หรือปรับค่า จะวางบนแผนให้เอง</p>
+      <div class="ft47"><button type="button" class="no">ไว้ทีหลัง</button><button type="button" class="go">เลือกไฟล์ Excel</button></div>`);
+    m.querySelector(".go").onclick=()=>$("#xlIn").click();m.querySelector(".no").onclick=()=>bye48(m);
+    m.addEventListener("keydown",e=>e.stopPropagation());setTimeout(()=>m.querySelector(".go").focus(),60);};
+  {const x=$("#xlIn");if(x)x.addEventListener("change",()=>{if(x.files&&x.files.length)document.querySelectorAll(".modal.flow47").forEach(m=>{if(!m.querySelector("#n47"))bye48(m);});},true);}
+
+  /* ---- วางตัวที่เปลี่ยนค่าให้เอง ---- */
+  const card=document.createElement("div");card.id="val47";card.hidden=true;{const p=$("#paneTwi");if(p)p.before(card);}
+  let running=false;
+  window.afterTwi=async()=>{if(!PDFDOC||!TWI.length||running||document.querySelector(".flow47 #n47"))return;running=true;
+    try{
+      const has=new Set(TWI.map(t=>t.mill+"|"+t.twi));OBJS=OBJS.filter(o=>!(o.valAuto&&o.valKey&&!has.has(o.valKey)));   // Excel ใหม่ไม่มีตัวนี้แล้ว
+      const items=autoAnalyze().filter(i=>twiNote(i.t,i.rows[0]&&i.rows[0].r)||twiDetail(i.t));
+      const go=items.filter(i=>i.on),man=items.filter(i=>i.st==="check"&&i.rows.length);
+      const before=new Set(OBJS.map(o=>o.id)),keep=APS.clear;let n=0;APS.clear=false;
+      try{n=go.length?await autoPlace(go):0;}finally{APS.clear=keep;}
+      for(const o of OBJS)if(o.auto&&!before.has(o.id)){o.valAuto=true;if(o.mill)o.valKey=o.mill+"|"+o.text;}
+      const codes=[...new Set(go.map(i=>i.t.twi))];
+      card.hidden=!codes.length&&!man.length;card.innerHTML=(codes.length?`<b>วางตัวที่เปลี่ยนค่าให้แล้ว ${codes.length} TWI</b><br>${codes.map(esc).join(", ")}`:"<b>แผนนี้ไม่มี TWI ที่เปลี่ยนค่า</b>")+
+        (man.length?`<div>เงื่อนไขอ่านจากแผนไม่ได้ ดูแล้ววางเอง<br>${man.map((i,k)=>`<button type="button" data-i="${k}">${esc(i.t.mill)} ${esc(i.t.twi)}</button>`).join("")}</div>`:"");
+      card.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>pickTwi(man[+b.dataset.i].t));
+      toast(n?`วาง TWI ที่เปลี่ยนค่าให้แล้ว ${n} จุด`:codes.length?"TWI ที่เปลี่ยนค่ามีบนแผนครบแล้ว":"แผนนี้ไม่มี TWI ที่เปลี่ยนค่า");
+      const t2=tab(2);if(t2&&!t2.classList.contains("on"))t2.click();
+    }catch(e){okPopup("วาง TWI ให้ไม่ได้",(e&&e.message||e)+"\nคลิกวางจากรายการด้านซ้ายแทนได้","dan");}
+    finally{running=false;}};
+  {const op=openPDF;openPDF=async function(){const n=OPENN,r=await op.apply(this,arguments);if(OPENN!==n&&PDFDOC){card.hidden=true;layout();setTimeout(askSeq,350);}return r;};}
+})();
+/* ==================== รอบ 48: เคลื่อนไหวตอนสลับเมนู — ซูมเข้า/ออกสั้นๆ (ปิดเองในโหมดเครื่องช้าและเมื่อ Windows ตั้งลดการเคลื่อนไหว) ==================== */
+(function r48(){
+  const Q='html:not(#a):not(#b):not(#c) body:not(#_):not(#__):not(#___):not(.still48) ';
+  const css=document.createElement("style");css.id="r48Css";
+  css.textContent=`
+:root{--e48:cubic-bezier(.22,1,.36,1);--o48:cubic-bezier(.4,0,1,1)}
+@media (prefers-reduced-motion:no-preference){
+/* แผงซ้าย: หน้าเดิมซูมออก หน้าใหม่ซูมเข้า · ปุ่มที่เลือกเลื่อนไปหาเมนูใหม่ */
+html.vt48 #left{view-transition-name:left48}
+html.vt48 #bTabs button.on{view-transition-name:tab48}
+::view-transition-group(root){animation:none}
+::view-transition-old(root){display:none}
+::view-transition-new(root){animation:none}
+::view-transition-group(left48){animation:none}
+::view-transition-old(left48),::view-transition-new(left48){transform-origin:0 30%;mix-blend-mode:normal;height:100%;width:100%}
+::view-transition-old(left48){animation:zo48 .13s var(--o48) both}
+::view-transition-new(left48){animation:zi48 .28s .05s var(--e48) both}
+html.back48::view-transition-old(left48){animation-name:zi48r}
+html.back48::view-transition-new(left48){animation-name:zo48r}
+::view-transition-group(tab48){animation-duration:.3s;animation-timing-function:var(--e48);z-index:5}
+::view-transition-old(tab48){animation:fo48 .1s both}::view-transition-new(tab48){animation:fi48 .16s both}
+@keyframes zo48{to{opacity:0;transform:scale(1.045)}}
+@keyframes zi48{from{opacity:0;transform:scale(.94)}}
+@keyframes zi48r{to{opacity:0;transform:scale(.95)}}
+@keyframes zo48r{from{opacity:0;transform:scale(1.045)}}
+@keyframes fo48{to{opacity:0}}@keyframes fi48{from{opacity:0}}
+${Q}.stp.on{animation:none!important}
+/* หน้าต่าง: ซูมเข้าตอนเปิด ซูมออกตอนปิด */
+${Q}.modal{animation:none!important;opacity:0!important;transition:opacity .15s var(--o48),display .15s allow-discrete!important}
+${Q}.modal>.box{animation:none!important;transform:scale(.95)!important;transition:transform .15s var(--o48)!important}
+${Q}.modal.on{opacity:1!important;transition:opacity .2s var(--e48),display .2s allow-discrete!important}
+${Q}.modal.on>.box{transform:none!important;transition:transform .3s var(--e48)!important}
+@starting-style{${Q}.modal.on{opacity:0!important}${Q}.modal.on>.box{transform:scale(.92)!important}}
+/* ปกแผน: ซูมออกมาจากปุ่มบนราว ปิดแล้วหดกลับไปที่เดิม */
+${Q}#coverView{transform-origin:44px 300px;opacity:0!important;transform:scale(.94)!important;transition:opacity .16s var(--o48),transform .18s var(--o48),display .18s allow-discrete!important}
+${Q}#coverView.on{opacity:1!important;transform:none!important;transition:opacity .22s var(--e48),transform .36s var(--e48),display .36s allow-discrete!important}
+@starting-style{${Q}#coverView.on{opacity:0!important;transform:scale(.9)!important}}
+/* แผนขยายเข้าที่ตอนเปิดไฟล์ */
+${Q}#holder.in48{animation:pl48 .45s var(--e48) both!important}
+@keyframes pl48{from{opacity:0;transform:scale(.93)}}
+/* กดแล้วยุบนิดเดียว */
+${Q}:is(#bTabs button,.b45,.g45 .rm-b,.two45 button,.ft47 button){transition:background-color .15s,color .15s,scale .14s var(--e48)!important}
+${Q}:is(#bTabs button,.b45,.g45 .rm-b,.two45 button,.ft47 button):active{scale:.95!important}
+@media (hover:hover){${Q}#bTabs button:not(.on):hover svg{scale:1.1!important}}
+${Q}#bTabs button svg{transition:scale .2s var(--e48)!important}
+}`;
+  document.head.appendChild(css);
+  {const sa=setAnim;document.body.classList.toggle("still48",fetchS("twi.lite")===true);setAnim=function(v){const x=sa.apply(this,arguments);document.body.classList.toggle("still48",!!v);return x;};}   // เครื่องสเปกต่ำยังได้ซูมสั้นๆ · ปิดเมื่อผู้ใช้เปิดโหมดเครื่องช้า หรือวัดแล้วช้าจริง
+  const lite=()=>document.body.classList.contains("still48")||matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const rank=b=>[...b.parentElement.children].indexOf(b);let vt=null;
+  document.addEventListener("click",e=>{const b=e.isTrusted&&e.target.closest&&e.target.closest("#bTabs button[data-n]");
+    if(!b||b.classList.contains("on")||!document.startViewTransition||lite())return;
+    e.preventDefault();e.stopImmediatePropagation();if(vt)try{vt.skipTransition();}catch(x){}
+    const cur=document.querySelector("#bTabs button.on"),H=document.documentElement;H.classList.toggle("back48",!!cur&&rank(cur)>rank(b));H.classList.add("vt48");
+    const t=vt=document.startViewTransition(()=>b.click());t.ready.catch(()=>{});t.updateCallbackDone.catch(()=>{});
+    t.finished.catch(()=>{}).then(()=>{if(vt===t){vt=null;H.classList.remove("vt48","back48");}});},true);
+  const op=openPDF;openPDF=async function(){const n=OPENN,r=await op.apply(this,arguments);if(OPENN!==n){const h=document.querySelector("#holder");if(h){h.classList.remove("in48");void h.offsetWidth;h.classList.add("in48");setTimeout(()=>h.classList.remove("in48"),600);}}return r;};
+  // หน้าต่างที่ถูกลบออกจากหน้า ให้ซูมออกก่อนแล้วค่อยลบ
+  window.bye48=m=>{if(!m)return;m.classList.remove("on","flow47");m.style.pointerEvents="none";setTimeout(()=>m.remove(),lite()?0:180);};
 })();
 </script>
 </body>
