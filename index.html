@@ -3448,13 +3448,16 @@ let PDFDOC=null,RAW=null,PAGE=1,NPAGES=0,PGSIZE=[],SCALE=1.4,BLOCKS=[],FILENAME=
 let UNDO=[],REDO=[],RECENT=[],OPENCAT=null,UPDATED=null,SEARCH="";
 let SELS=[];
 let PAGELINES=[];
-let ROWCTX=null, PINS=[], RECTWI=[], PICKED=[], ACTIVETWI="", PENDNOTE="";
+let ROWCTX=null, PINS=[], RECTWI=[], PICKED=[], ACTIVETWI="", PENDNOTE="",PENDMILL="";
 /* รอบ 40: หมายเหตุเปลี่ยนความหนา (เฉพาะ TWI ฝั่ง HRM/RM) อ่านจากข้อความใน Excel */
-const THK_LOW_NOTE=(()=>{try{return localStorage.getItem("twi.lowthk")||"";}catch(e){return"";}})()||"เปลี่ยนความหนา 26.5 + last pass 120 mpm.";
-function thkNote(r){
+const THK_LOW_NOTE=(()=>{try{return localStorage.getItem("twi.lowthk")||"";}catch(e){return"";}})()||"";
+const lowNote=row=>THK_LOW_NOTE||("เปลี่ยนความหนา "+(row&&row.hrT&&row.hrT!==26.5?row.hrT+" เป็น ":"")+"26.5 + last pass 120 mpm.");
+const rowAtY=(page,y)=>{const b=BLOCKS[page-1];if(!b||!PGSIZE[page-1])return null;const yy=PGSIZE[page-1][1]-y;
+  for(let i=0;i<b.list.length;i++)if(yy<=b.list[i].y+30&&yy>(i+1<b.list.length?b.list[i+1].y+30:-1e9))return b.list[i];return null;};
+function thkNote(r,row){
   if(!r||r.mill!=="HRM")return"";
   const t=[r.cond,r.desc,r.full,...(r.conds||[]),...((r.fields||[]).map(f=>f[1]))].filter(Boolean).join("  |  ").replace(/&lt;/g,"<").replace(/\s+/g," ");
-  if(/(thickness|ความหนา)[^|]{0,40}?(<|น้อยกว่า(?!หรือ))\s*1\.7/i.test(t))return THK_LOW_NOTE;
+  if(/(thickness|ความหนา)[^|]{0,40}?(<|น้อยกว่า(?!หรือ))\s*1\.7/i.test(t))return lowNote(row);
   const m=t.match(/เปลี่ยน[^|]{0,60}?จาก\s*(\d+(?:\.\d+)?)\s*mm\.?\s*เป็น\s*(\d+(?:\.\d+)?)\s*mm/i);
   if(m)return "เปลี่ยนความหนา "+m[1]+" → "+m[2]+" mm";
   return"";}
@@ -3474,7 +3477,12 @@ function fmNote(r){
     if(p.length>24)p=p.slice(0,23)+"…";
     return v+" "+p;}
   return"";}
-function twiNote(r){return r&&r.mill==="HRM"?thkNote(r):fmNote(r);}
+function twiNote(r,row){return r&&r.mill==="HRM"?thkNote(r,row):fmNote(r);}
+/* รอบ 46: เขียนหมายเหตุข้างเลข TWI — ใช้ร่วมกันทุกวิธีวาง (คลิกวาง · ติ๊กหลายตัว · อัตโนมัติ) */
+function addNote(o,r,mustFit){const nt=twiNote(r,rowAtY(o.page,o.y));if(!nt)return null;
+  const p=placeNote(o,nt,Math.max(8,Math.round(o.size*.85)));if(mustFit&&p.a>0)return null;
+  const n={id:uid(),page:o.page,type:"text",x:p.x,y:p.y,text:nt,font:"NSTL",size:p.sz,bold:true,italic:false,underline:false,color:o.color,thkNote:1};
+  OBJS.push(n);return n;}
 /* วางหมายเหตุไม่ให้บังตัวหนังสือในแผน/ของที่วางไว้ — ลองใต้ ขวา บน ซ้าย และลดขนาดตัวอักษรได้ถึง 7 */
 function placeNote(o,text,size0){
   const pg=o.page-1,Hp=(PGSIZE[pg]||[0,842])[1],Wp=(PGSIZE[pg]||[595,0])[0];
@@ -3555,10 +3563,11 @@ function fmtDT(iso){if(!iso)return "—";const d=new Date(iso);if(isNaN(d))retur
   return `${z(d.getDate())}/${z(d.getMonth()+1)}/${d.getFullYear()} ${z(d.getHours())}:${z(d.getMinutes())}`;}
 function expState(exp){
   // ใช้ได้ถึงสิ้นวันที่ระบุ — พ้นวันนั้นไปแล้วจึงถือว่าหมดอายุ
+  let TD=TODAY;try{TD=refDate();}catch(e){}
   if(!exp)return{t:"",c:"",k:"ok"};
-  if(exp<TODAY)return{t:"หมดอายุแล้ว",c:"dan",k:"dead"};
-  if(exp===TODAY)return{t:"วันสุดท้ายวันนี้",c:"warn",k:"soon"};
-  const d=Math.round((Date.parse(exp+"T00:00:00Z")-Date.parse(TODAY+"T00:00:00Z"))/864e5);
+  if(exp<TD)return{t:"หมดอายุแล้ว",c:"dan",k:"dead"};
+  if(exp===TD)return{t:TD===TODAY?"วันสุดท้ายวันนี้":"วันสุดท้าย",c:"warn",k:"soon"};
+  const d=Math.round((Date.parse(exp+"T00:00:00Z")-Date.parse(TD+"T00:00:00Z"))/864e5);
   if(d<=7)return{t:"เหลืออีก "+d+" วัน",c:"warn",k:"soon"};
   return{t:"ถึง "+fmtD(exp),c:"ok",k:"ok"};
 }
@@ -3691,7 +3700,8 @@ async function scanBlocks(){
        const ft=lab.filter(q=>/^Finish Temp$/i.test(q.s)).sort((a,b)=>a.x-b.x);
        const thL=ft.length?lab.filter(q=>/^Thickness$/i.test(q.s)&&q.x>ft[0].x).sort((a,b)=>a.x-b.x)[0]:null;
        const wL=thL?lab.filter(q=>/^Width$/i.test(q.s)&&q.x>thL.x&&(!ft[1]||q.x<ft[1].x)).sort((a,b)=>a.x-b.x)[0]:null;
-       r.hrW=near(lab.find(q=>/^HR Width$/i.test(q.s)));r.hfmT=near(thL);r.hfmW=near(wL);
+       {const hw=lab.find(q=>/^HR Width$/i.test(q.s));r.hrT=near(hw?lab.filter(q=>/^Thickness$/i.test(q.s)&&q.x<hw.x).sort((a,b)=>b.x-a.x)[0]:null);}
+        r.hrW=near(lab.find(q=>/^HR Width$/i.test(q.s)));r.hfmT=near(thL);r.hfmW=near(wL);
        r.user=inb.filter(q=>Math.abs(q.y-y0)<2.5&&q.x>W*.47&&q.x<W*.71).map(q=>q.s).join(" ");
        {const uc=inb.find(q=>Math.abs(q.y-y0)<2.5&&q.x>W*.705&&q.x<W*.785);   // คอลัมน์ Usage บนบรรทัด Seq
         if(uc)r.usage=uc.s;
@@ -3739,7 +3749,7 @@ async function openPDF(buf,name){
   $("#thumbs").style.display="flex";
   busy(true,"กำลังแสดงหน้าแรก…",70);
   await nextFrame();
-  ROWCTX=null;PICKED=[];autoMarks();planClean();zoomTo(window.fitPage?fitPage():67);await showPage();drawInfo();seqInfo();drawCats();
+  ROWCTX=null;PICKED=[];autoMarks();planClean();refreshTWI();zoomTo(window.fitPage?fitPage():67);await showPage();drawInfo();seqInfo();drawCats();
   busy(false);
   toast("เปิดไฟล์แผนแล้ว "+NPAGES+" หน้า");
   buildThumbs();          // ทำต่อเบื้องหลัง ไม่หน่วงหน้าจอ
@@ -4130,14 +4140,15 @@ function bindCanvas(){
     if(TOOL==="multi"){
       if(!PICKED.length){setTool("select");return;}
       push();
-      const ids=[],gap=S.size*1.45;
+      const ids=[],made=[],gap=S.size*1.45;
       PICKED.forEach((code,i)=>{
-        const r=findTWI(code);
+        const r=TWI.find(t=>t.twi===code&&t.mill===MILL)||findTWI(code);
         const o={id:uid(),page:PAGE,type:"text",x,y:y+i*gap,text:code,font:S.font,size:S.size,
           bold:S.bold,italic:S.italic,underline:S.underline,
           color:S.colorLock?S.color:(r&&r.mill==="HRM"?HRM_C:HFM_C)};
-        OBJS.push(o);ids.push(o.id);noteUse(code);
+        OBJS.push(o);ids.push(o.id);noteUse(code);made.push([o,r]);
       });
+      made.forEach(([o,r])=>{const n=addNote(o,r);if(n)ids.push(n.id);});
       const g="g"+uid();ids.forEach(id=>{const o=OBJS.find(z=>z.id===id);if(o)o.grp=g;});
       setSel(ids);PICKED=[];setTool("select");render();drawCats();
       toast("วาง "+ids.length+" ตัวเรียงกันแล้ว · ลากย้ายได้ทั้งชุด");
@@ -4184,9 +4195,7 @@ function bindCanvas(){
         bold:S.bold,italic:S.italic,underline:S.underline,color:S.color};
       const fresh=!PENDING;push();OBJS.push(o);setSel([o.id]);
       if(!fresh&&PENDNOTE&&ACTIVETWI===PENDING){   // รอบ 40: TWI ฝั่ง RM ที่เปลี่ยนความหนา → เขียนหมายเหตุใต้เลข TWI
-        const ns=Math.max(8,Math.round(S.size*.85)),pn=placeNote(o,PENDNOTE,ns);
-        OBJS.push({id:uid(),page:PAGE,type:"text",x:pn.x,y:pn.y,text:PENDNOTE,font:"NSTL",size:pn.sz,
-          bold:true,italic:false,underline:false,color:S.color,thkNote:1});}
+        addNote(o,TWI.find(t=>t.twi===PENDING&&t.mill===PENDMILL)||findTWI(PENDING));}
       if(fresh){                       // ข้อความเปล่า — วางครั้งเดียวแล้วพิมพ์ได้เลย
         PENDING="";setTool("select");render();drawCats();
         setTimeout(()=>editText(o),0);
@@ -4695,11 +4704,11 @@ function refreshTWI(){drawCats();drawStatus();drawUpd();drawRecent();
     :"ยังไม่มีรายการ กดเพื่อเลือกไฟล์";}
 function pickTwi(r){
   const e=expState(r.exp);
-  if(e.k==="dead"){toast("TWI นี้หมดอายุแล้ว ("+fmtD(r.exp)+")","warn");return;}
+  if(e.k==="dead"){toast("TWI นี้หมดอายุ "+fmtD(r.exp)+" ก่อนวันที่รีดในแผน","warn");return;}
   if(!S.colorLock)S.color=r.mill==="HRM"?HRM_C:HFM_C;
-  STAMPIDX=-1;PICKED=[];setTool("text");PENDING=r.twi;ACTIVETWI=r.twi;PENDNOTE=twiNote(r);syncProps();drawPlaceBar();
+  STAMPIDX=-1;PICKED=[];setTool("text");PENDING=r.twi;ACTIVETWI=r.twi;PENDNOTE=twiNote(r);PENDMILL=r.mill;syncProps();drawPlaceBar();
   noteUse(r.twi);drawCats();
-  toast("คลิกบนแผนเพื่อวาง "+r.twi+(PENDNOTE?" · ใต้เลขจะเขียน “"+PENDNOTE+"”":""));
+
 }
 
 /* ==================== ตาราง TWI ทั้งหมด ==================== */
@@ -5591,12 +5600,13 @@ async function autoPlace(chosen){
       if(l.parts.some(q=>q.s.trim()&&q.x>=x0&&q.x<x1)&&l.y<lo)lo=l.y;}return lo;};
   // จัดกลุ่มในจุดเดียวกัน: เรียงซ้าย→ขวา เต็มแล้วขึ้นแถวใหม่ · ทุกกลุ่มใช้ขนาดเดียวกัน
   const dsz=v=>Math.max(7,Math.round(v*.62*10)/10);
-  const dW=(t,v)=>measure({text:t,font:"NSTL",size:dsz(v),bold:false,italic:false});
+  const dW=(t,v)=>measure({text:t,font:"NSTL",size:dsz(v),bold:true,italic:false})+3;
+  const DET={},dl=t=>DET[t]||[];
   const layout=(groups,v,c,maxW)=>{const cw=mw(groups.flatMap(g=>g.codes),v);let x=0,y=0,sh=0,W=0;const pos=[];
     for(const g of groups){const n=g.codes.length,cc=Math.min(c,n),rows=Math.ceil(n/cc);
-      const dets=g.codes.map(t=>DET[t]).filter(Boolean),cH=v*.95+(dets.length?dsz(v)*1.2:0);
+      const dets=g.codes.flatMap(dl),cH=v*.95+Math.max(...g.codes.map(t=>dl(t).length))*dsz(v)*1.2;
       const colW=Math.max(cc>1?cw:mw(g.codes,v),...dets.map(d=>dW(d,v)));
-      const w=cc*colW+(cc-1)*8,h=cc===1?g.codes.reduce((a,t)=>a+v*.95+(DET[t]?dsz(v)*1.2:0),6):rows*cH+6;g._cH=cH;g._colW=colW;
+      const w=cc*colW+(cc-1)*8,h=cc===1?g.codes.reduce((a,t)=>a+v*.95+dl(t).length*dsz(v)*1.2,6):rows*cH+6;g._cH=cH;g._colW=colW;
       if(x>0&&x+w+8>maxW){y+=sh+3;x=0;sh=0;}
       pos.push({g,x,y,w,h,rows});x+=w+16;sh=Math.max(sh,h);W=Math.max(W,x-8);}
     return{pos,H:y+sh,W,cw};};
@@ -5614,13 +5624,14 @@ async function autoPlace(chosen){
       const ds=dsz(s);                                       // เลข TWI + รายละเอียดสั้นใต้เลข (ถ้ามี)
       let acc=y+2;
       g.codes.forEach((t,i)=>{const one=p.rows===g.codes.length,cx=x+Math.floor(i/p.rows)*(g._colW+8),cy=one?acc:y+2+(i%p.rows)*g._cH;
-        if(one)acc+=s*.95+(DET[t]?ds*1.2:0);
+        if(one)acc+=s*.95+dl(t).length*ds*1.2;
         txt(pg,cx,cy+s*.86,t,c.t,grp,s);
-        if(DET[t])add({page:pg,type:"text",x:cx,y:cy+s*.95+ds*.95,text:DET[t],font:"NSTL",size:ds,bold:false,italic:false,underline:false,color:c.t,grp});});
+        dl(t).forEach((d,q)=>add({page:pg,type:"text",x:cx,y:cy+s*.95+ds*(.95+q*1.2),text:d,font:"NSTL",size:ds,bold:true,italic:false,underline:false,color:c.t,grp,thkNote:1}));});
       box(pg,x-4,y,p.w+8,p.h,grp,c.f,c.frame);             // พื้นขาวเสมอ (ไม่มีกรอบ = ขอบขาว)
       if(g.e.g>g.s.g)arrow(pg,arrowAt(p.w,k,x),y+p.h,rowBot(g.e),grp,c.f);});};
-  const DET={};
-  for(const it of chosen){const d=twiDetail(it.t);if(d)DET[it.t.twi]=d;}
+  // แยก RM/FM เพราะ TWI เลขเดียวกันอยู่ได้ทั้งสองฝั่ง
+  const fillDet=m=>{for(const k in DET)delete DET[k];if(m!=="HRM")return;
+    for(const it of chosen){if(it.t.mill!=="HRM"||it.hdr)continue;const d=twiNote(it.t,it.rows[0]&&it.rows[0].r)||twiDetail(it.t);if(d)DET[it.t.twi]=d.split(/ (?=\+ )/);}};
   const pages=[...new Set(segs.map(s=>s.page))].sort((a,b)=>a-b);
   let placed=0;
   for(const pg of pages){
@@ -5628,14 +5639,14 @@ async function autoPlace(chosen){
     const grouped=L=>{const o={};for(const s of L){const k=s.s.g+"-"+s.e.g;(o[k]=o[k]||{s:s.s,e:s.e,codes:[]}).codes.push(s.it.t.twi);}
       return Object.values(o).sort((a,b)=>a.s.g-b.s.g||(b.e.g-b.s.g)-(a.e.g-a.s.g));};
     // ---- HRM: ใต้ Supply pump ของแท่งแรกในช่วง
-    useMill("HRM");const hrm=grouped(PS.filter(s=>s.mill==="HRM")),cH=col("HRM"),atH={};
+    useMill("HRM");fillDet("HRM");const hrm=grouped(PS.filter(s=>s.mill==="HRM")),cH=col("HRM"),atH={};
     for(const g of hrm)(atH[g.s.g]=atH[g.s.g]||[]).push(g);
     for(const k in atH){const G=atH[k],r=G[0].s.r,x=r.spx+2;
       const top=Hp-lowest(G[0].s,r.spx-4,r.hfx-4,r.spy)+3,mW=r.hfx-6-x,f=fit(G,sz,mW,freeBot(G[0].s,x-4,r.hfx-4,top)-top);
       if(!f.ok)tight.push(G[0].s);
       stack(pg,G,x,top,f,cH,(w,i,bx)=>bx+Math.min(20,w*.2),mW);placed+=G.reduce((a,g)=>a+g.codes.length,0);}
     // ---- HFM: กล่องมุมขวา (ช่วงยาวสุด) / ข้างกล่อง / ใต้ ★Supply
-    useMill("HFM");const G=grouped(PS.filter(s=>s.mill!=="HRM")),cF=col("HFM");
+    useMill("HFM");fillDet("HFM");const G=grouped(PS.filter(s=>s.mill!=="HRM")),cF=col("HFM");
     let laneBusyTo=-1,laneStart=-1,sideBusyTo=-1;const star={},sideRow={};
     for(const g of G){
       const r=g.s.r,len=g.e.g-g.s.g+1;
@@ -5691,6 +5702,10 @@ async function autoPlace(chosen){
       if(total(v)>xR-x0+.5)tight.push({r:{seq:"หัวกระดาษ"}});
     }
   }
+  // หมายเหตุสั้นฝั่ง FM — เขียนเฉพาะจุดที่มีที่ว่าง ไม่ทับข้อความอื่น
+  for(const o of OBJS.filter(o=>o.auto&&o.type==="text"&&!o.thkNote&&o.color===col("HFM").t)){
+    const r=TWI.find(t=>t.mill!=="HRM"&&t.twi===o.text);if(!r||(chosen.find(c=>c.t===r)||{}).hdr)continue;
+    const n=addNote(o,r,true);if(n){n.auto=true;n.grp=o.grp;}}
   // ลำดับชั้น: เส้นลูกศรอยู่ล่างสุด → กล่องพื้นขาว → เลข TWI บนสุด (เส้นไม่ขีดทับเลข)
   {const rank=o=>o.type==="line"?0:o.type==="shape"?1:2,A=OBJS.filter(o=>o.auto),B=OBJS.filter(o=>!o.auto);
    OBJS=B.concat(A.map((o,i)=>[o,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]));}
@@ -8356,7 +8371,7 @@ ${Q}.modal .art45{width:220px;height:auto;margin:0 auto 4px}
 ${Q}#okArt,${Q}#okCeleb,${Q}#okOops{display:none!important}
 ${Q}#stepSave .row2{display:grid!important;grid-template-columns:none!important;grid-auto-flow:column!important;grid-auto-columns:1fr!important;gap:8px!important}
 ${Q}.modal .pinBox{height:auto!important;width:360px!important;max-width:calc(100vw - 32px)!important;margin:22vh auto 0!important}
-${Q}.toast{top:auto!important;bottom:66px!important}
+${Q}.toast{top:auto!important;bottom:9px!important}
 ${Q}#catList .pill.act{display:none!important}
 ${Q}.prSeg button[aria-checked="true"],${Q}.prSeg button.on{background:#0D47A1!important;color:#fff!important;box-shadow:none!important}
 ${Q}.prSeg button[aria-checked="true"] :is(b,small),${Q}.prSeg button.on :is(b,small){color:#fff!important}
@@ -8422,7 +8437,7 @@ ${Q}#left .fileCard .badge{width:38px!important;height:38px!important;flex:none!
   function guide(){let n="เลือก",t="คลิกข้อความหรือรูปบนแผนเพื่อเลือก แล้วลากเพื่อย้าย",x=true,s="";
     if(!PDFDOC){n="เริ่มต้น";t="เปิดไฟล์แผน (PDF) และนำเข้ารายการ TWI (Excel)";x=false;}
     else{s=planDirty()?"ยังไม่ได้บันทึก PDF":(CLEAN_SAVED?"บันทึกแล้ว":"");
-      if(TOOL==="text"&&PENDING){const c=OBJS.filter(o=>o.type==="text"&&o.text===PENDING).length;n="วาง "+PENDING;t="คลิกตำแหน่งบนแผน เปลี่ยนหน้าแล้ววางต่อได้"+(c?" · วางแล้ว "+c+" จุด":"");}
+      if(TOOL==="text"&&PENDING){const c=OBJS.filter(o=>o.type==="text"&&o.text===PENDING).length;n="วาง "+PENDING;t="คลิกตำแหน่งบนแผน"+(PENDNOTE?" · จะเขียนหมายเหตุให้ด้วย":" เปลี่ยนหน้าแล้ววางต่อได้")+(c?" · วางแล้ว "+c+" จุด":"");}
       else if(TOOL==="stamp"){n="วาง "+((STAMPS[STAMPIDX]||{}).text||"ข้อความด่วน");t="คลิกตำแหน่งที่ต้องการบนแผน";}
       else if(TOOL==="shape"){n=S.shape==="circle"?"วงกลม":"กรอบ";t="กดค้างแล้วลากคลุมส่วนที่ต้องการ";}
       else if(TIP[TOOL])[n,t]=TIP[TOOL];
