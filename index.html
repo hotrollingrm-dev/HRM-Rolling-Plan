@@ -3734,6 +3734,7 @@ async function openPDF(buf,name){
   busy(true,"กำลังเปิดไฟล์…",6);
   await nextFrame();
   try{
+  buf=await unfit52(buf);
   const _doc=await pdfjsLib.getDocument({data:buf.slice(0)}).promise;
   PDFDOC=_doc;RAW=buf.slice(0);FILENAME=name||"Hot Order List.pdf";_curH=FILEHANDLE;_curP=FILEPATH;OPENN++;window.__freshPlan=true;
   NPAGES=PDFDOC.numPages;PGSIZE=[];
@@ -6387,6 +6388,24 @@ async function embedFont(doc,key,bold,italic){
   const FD=getFontData();const b64=FD[n]||FD[f.file];
   return doc.embedFont(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),{subset:true});
 }
+/* ==================== รอบ 52: ไฟล์ที่บันทึก/พิมพ์เป็นขนาดกระดาษจริง (A4/A3) เว้นขอบให้เครื่องพิมพ์ ยังเป็นเส้นและตัวอักษรจริง ไม่ใช่รูป ==================== */
+const PAPER={A4:[841.89,595.28],A3:[1190.55,841.89]},PFIT=.972;
+function fitPage52(pg,W,H,k){                     // ย่อ/ขยายทั้งหน้าให้พอดี W×H แล้ววางกลาง
+  const w=pg.getWidth(),h=pg.getHeight(),z=Math.min(W/w,H/h)*k;
+  pg.scaleContent(z,z);pg.setSize(W,H);pg.translateContent((W-w*z)/2,(H-h*z)/2);return z;}
+async function planPDF(paper){
+  const bytes=await buildPDF(),{PDFDocument}=PDFLib,doc=await PDFDocument.load(bytes),[W,H]=PAPER[paper]||PAPER.A4,sz=[];
+  for(const pg of doc.getPages()){sz.push(Math.round(pg.getWidth()*100)/100+"x"+Math.round(pg.getHeight()*100)/100);
+    const land=pg.getWidth()>=pg.getHeight();fitPage52(pg,land?W:H,land?H:W,PFIT);}
+  doc.setKeywords(["HRMPLAN52",[...new Set(sz)].length===1?sz[0]:""]);
+  return doc.save();}
+async function unfit52(buf){                      // เปิดไฟล์ที่โปรแกรมย่อเป็น A4 กลับมาแก้: คืนขนาดเดิมก่อนอ่านตำแหน่ง
+  try{ensureLibs();const doc=await PDFLib.PDFDocument.load(buf.slice(0)),m=/HRMPLAN52 ([\d.]+)x([\d.]+)/.exec(doc.getKeywords()||"");
+    if(!m)return buf;const w=+m[1],h=+m[2];
+    for(const pg of doc.getPages()){const W=pg.getWidth(),H=pg.getHeight(),z=Math.min(W/w,H/h)*PFIT;
+      pg.translateContent(-(W-w*z)/2,-(H-h*z)/2);pg.scaleContent(1/z,1/z);pg.setSize(w,h);}
+    doc.setKeywords([]);const u=await doc.save();return u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength);
+  }catch(e){return buf;}}
 async function buildPDF(){
   {const n=fitSafe();if(n){render();toast("ขยับ "+n+" จุดที่ชิดขอบกระดาษเข้ามาในเขตพิมพ์แล้ว");}}SNAPPDF=planSnap();
   ensureLibs();
@@ -6489,7 +6508,7 @@ async function saveOverwrite(){
   const btn=$("#btnOverwrite");btn.disabled=true;
   try{
     toast("กำลังบันทึก...");
-    const snap=planSnap();const bytes=await buildPDF();
+    const snap=planSnap();const bytes=await planPDF("A4");
     if(FILEPATH&&hasPW()&&window.pywebview.api.save_to){
       const r=await window.pywebview.api.save_to(FILEPATH,toB64(bytes));
       if(!r||!r.ok)throw new Error((r&&r.error)||"เขียนไฟล์ไม่ได้");
@@ -6507,17 +6526,17 @@ async function exportPDF(){
   const btn=$("#btnExport");btn.disabled=true;
   try{
     toast("กำลังสร้างไฟล์ PDF...");
-    const snap=planSnap();const bytes=await buildPDF();
+    const snap=planSnap();const bytes=await planPDF("A4");
     if(await saveBytes((FILENAME.replace(/\.pdf$/i,"")||"HotPlan")+"_TWI.pdf",
       bytes,"application/pdf","ไฟล์ PDF",".pdf"))planClean(SNAPPDF||snap,true);
   }catch(e){toast("สร้าง PDF ไม่ได้: "+(e&&e.message||e),"dan");}
   btn.disabled=false;
 }
-async function printPDF(){
+async function printPDF(paper){
   if(!PDFDOC)return toast("เปิดไฟล์แผนก่อน","warn");
   const btn=$("#btnPrint");btn.disabled=true;
   try{
-  const bytes=await buildPDF();
+  const bytes=await planPDF(paper==="A3"?"A3":"A4");
   if(window.pywebview&&window.pywebview.api&&window.pywebview.api.print_pdf){
     try{const r=await window.pywebview.api.print_pdf(toB64(bytes));
       if(r&&r.ok){okPopup("ส่งไปยังโปรแกรมพิมพ์แล้ว","เปิดไฟล์ "+r.path+" เพื่อสั่งพิมพ์");return;}
@@ -7901,9 +7920,9 @@ function showReadCheck(){
     if(PDFDOC)return true;
     toast("เปิดไฟล์แผนก่อน","warn");return false;}
   async function planImages(paper,prog){
-    const bytes=await buildPDF();
+    const bytes=await planPDF(paper);
     const doc=await pdfjsLib.getDocument({data:bytes}).promise;const out=[];
-    const target=paper==="A3"?2800:2100;
+    const target=paper==="A3"?5620:4677;
     for(let i=1;i<=doc.numPages;i++){
       prog(i,doc.numPages);
       const pg=await doc.getPage(i);const v1=pg.getViewport({scale:1});const vp=pg.getViewport({scale:target/Math.max(v1.width,v1.height)});
@@ -7942,7 +7961,7 @@ function showReadCheck(){
       <label class="prChk"><input type="checkbox" id="prCov" checked><span>รวม<b>ปกแผนการรีด</b>ไว้หน้าแรก</span></label>
       <div class="prAct"><button class="big" data-x="pdf" title="เปิดไฟล์ PDF เฉพาะแผน (แบบเดิม)">เฉพาะแผน (PDF)</button><span style="flex:1"></span>
         <button class="big" data-x="0">ยกเลิก</button><button class="big pri" data-x="1">${"พิมพ์"}</button></div>
-      <p class="prTip">เลือกเครื่องพิมพ์และจำนวนชุดในหน้าต่างถัดไป · ระบบตั้งขนาดกระดาษให้ตามที่เลือก</p></div>`;
+      <p class="prTip">เลือกเครื่องพิมพ์และจำนวนชุดในหน้าต่างถัดไป · ช่อง “มาตราส่วน” ปล่อยเป็นค่าเริ่มต้น อย่าใส่ % เอง</p></div>`;
     document.body.appendChild(m);
     const seg=()=>m.querySelectorAll("[data-p]").forEach(b=>b.setAttribute("aria-checked",b.dataset.p===paper));seg();
     m.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{paper=b.dataset.p;seg();});
@@ -7951,7 +7970,7 @@ function showReadCheck(){
     document.addEventListener("keydown",key,true);
     const go=()=>{withCover=m.querySelector("#prCov").checked;shut();run(paper,withCover);};
     m.addEventListener("click",e=>{const b=e.target.closest("[data-x]");if(e.target===m)return shut();if(!b)return;
-      if(b.dataset.x==="1")go();else if(b.dataset.x==="pdf"){shut();ensurePlan().then(ok=>ok&&printPDF());}else shut();});
+      if(b.dataset.x==="1")go();else if(b.dataset.x==="pdf"){shut();ensurePlan().then(ok=>ok&&printPDF(paper));}else shut();});
     m.querySelector('[data-x="1"]').focus();
     const st=m.querySelector("#prSt");
     COVER.waitFor("state",8000).then(s=>{if(!st.isConnected)return;
@@ -8798,7 +8817,7 @@ ${Q}.flash49{position:absolute;border:3px solid #111;background:rgba(216,244,92,
   if(document.body.classList.contains("dark"))setDark(false);   // โหมดมืดเดิมอ่านไม่ออกตั้งแต่เปลี่ยนเลย์เอาต์ จึงซ่อนไว้
   const lite=()=>document.body.classList.contains("still48")||matchMedia("(prefers-reduced-motion:reduce)").matches;
   {const paint=()=>{const f=$("#coverView iframe"),d=f&&f.contentDocument;if(!d||!d.head||d.getElementById("t49"))return;const c=d.createElement("style");c.id="t49";
-      c.textContent='html body button.primary,html body #preview{background:#111!important;color:#fff!important;box-shadow:none!important;border-color:#111!important}html body button.primary:hover{background:#2b2b2b!important}html body{background:linear-gradient(160deg,#E6E7E3,#D3D5CF)!important}';d.head.appendChild(c);};
+      c.textContent='html body button.primary,html body #preview{background:#111!important;color:#fff!important;box-shadow:none!important;border-color:#111!important}html body button.primary:hover{background:#2b2b2b!important}html body button.primary svg{color:#fff!important;stroke:#fff!important}html body{background:linear-gradient(160deg,#E6E7E3,#D3D5CF)!important}';d.head.appendChild(c);};
     setInterval(()=>{if(COVER.isOpen())try{paint();}catch(e){}},300);}
 
   /* ---- TWI ที่ตรงเงื่อนไขแต่ยังไม่ได้วาง ---- */
