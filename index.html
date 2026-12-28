@@ -3772,8 +3772,7 @@ function bgImage(k){
 }
 function bgMask(ctx,pi,Hpt,k){                // ลบลายรอบตัวหนังสือ (ขอบนุ่ม) ลายจะอยู่แค่ในที่ว่าง
   const L=pi==null?null:PAGELINES[pi];if(!L||!L.length)return;
-  ctx.save();ctx.globalCompositeOperation="destination-out";ctx.fillStyle="#000";
-  try{ctx.filter=`blur(${Math.max(1.5,2.2*k)}px)`;}catch(e){}
+  const out=ctx,mc=document.createElement("canvas");mc.width=out.canvas.width;mc.height=out.canvas.height;ctx=mc.getContext("2d");ctx.fillStyle="#000";   // รวมช่องก่อน แล้วเบลอครั้งเดียว
   for(const l of L){const ps=l.parts.filter(q=>q.s&&q.s.trim()).sort((a,b)=>a.x-b.x);let run=null;
     const flush=()=>{if(!run)return;const h=run.h;
       ctx.fillRect((run.x0-5)*k,(Hpt-l.y-h*.9-4)*k,(run.x1-run.x0+10)*k,(h*1.2+8)*k);};
@@ -3783,7 +3782,8 @@ function bgMask(ctx,pi,Hpt,k){                // ลบลายรอบตั�
   for(const o of OBJS){if(o.page!==pi+1)continue;           // เลข TWI / กรอบ ที่วางไว้ก็หลบด้วย
     if(o.type==="text"){const w=measure(o);ctx.fillRect((o.x-5)*k,(o.y-o.size*.95-4)*k,(w+10)*k,(o.size*1.25+8)*k);}
     else if(o.type==="shape"||o.type==="hl"){const x=Math.min(o.x,o.x+o.w),y=Math.min(o.y,o.y+o.h);ctx.fillRect((x-4)*k,(y-4)*k,(Math.abs(o.w)+8)*k,(Math.abs(o.h)+8)*k);}}
-  ctx.restore();
+  out.save();out.globalCompositeOperation="destination-out";try{out.filter=`blur(${Math.max(1.5,2.2*k)}px)`;}catch(e){}
+  out.drawImage(mc,0,0);out.restore();mc.width=mc.height=0;
 }
 async function bgPaint(ctx,w,h,pxPerPt,pi){     // ปูลายเต็มพื้นที่ w×h พิกเซล (pi = หน้าที่ต้องหลบตัวหนังสือ)
   if(!BGP.k)return false;
@@ -6393,19 +6393,96 @@ const PAPER={A4:[841.89,595.28],A3:[1190.55,841.89]},PFIT=.972;
 function fitPage52(pg,W,H,k){                     // ย่อ/ขยายทั้งหน้าให้พอดี W×H แล้ววางกลาง
   const w=pg.getWidth(),h=pg.getHeight(),z=Math.min(W/w,H/h)*k;
   pg.scaleContent(z,z);pg.setSize(W,H);pg.translateContent((W-w*z)/2,(H-h*z)/2);return z;}
+/* ==================== รอบ 53: ตัดขอบว่างของต้นฉบับ แล้วขยายเนื้อแผนให้เต็มแผ่น เหลือขอบ 5 มม. ==================== */
+const PM53=14.2;                                  // 5 มม. ขอบที่เครื่องพิมพ์ทั่วไปพิมพ์ไม่ถึง
+let INK53=null;
+async function ink53(){                           // กรอบหมึกของต้นฉบับทุกหน้ารวมกัน (จำไว้ต่อไฟล์)
+  if(INK53&&INK53.raw===RAW)return INK53.b;
+  const doc=await pdfjsLib.getDocument({data:RAW.slice(0)}).promise,b=[1e9,1e9,-1e9,-1e9];
+  for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i),vp=pg.getViewport({scale:1}),c=document.createElement("canvas");
+    c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);const g=c.getContext("2d",{alpha:false,willReadFrequently:true});
+    await pg.render({canvasContext:g,viewport:vp}).promise;const d=new Uint32Array(g.getImageData(0,0,c.width,c.height).data.buffer);
+    for(let y=0,k=0;y<c.height;y++)for(let x=0;x<c.width;x++,k++){const v=d[k];if((v&255)<225||(v>>8&255)<225||(v>>16&255)<225){
+      if(x<b[0])b[0]=x;if(x+1>b[2])b[2]=x+1;if(y<b[1])b[1]=y;if(y+1>b[3])b[3]=y+1;}}
+    c.width=c.height=0;pg.cleanup();}
+  doc.destroy();INK53={raw:RAW,b};return b;}
 async function planPDF(paper){
-  const bytes=await buildPDF(),{PDFDocument}=PDFLib,doc=await PDFDocument.load(bytes),[W,H]=PAPER[paper]||PAPER.A4,sz=[];
-  for(const pg of doc.getPages()){sz.push(Math.round(pg.getWidth()*100)/100+"x"+Math.round(pg.getHeight()*100)/100);
-    const land=pg.getWidth()>=pg.getHeight();fitPage52(pg,land?W:H,land?H:W,PFIT);}
-  doc.setKeywords(["HRMPLAN52",[...new Set(sz)].length===1?sz[0]:""]);
+  const bytes=await buildPDF(),{PDFDocument}=PDFLib,doc=await PDFDocument.load(bytes),[W,H]=PAPER[paper]||PAPER.A4,pgs=doc.getPages();
+  const w=pgs[0].getWidth(),h=pgs[0].getHeight(),r2=v=>Math.round(v*100)/100;
+  const same=pgs.every(p=>Math.abs(p.getWidth()-w)<1&&Math.abs(p.getHeight()-h)<1&&!(p.getRotation().angle%360));
+  if(same&&w>=h){
+    let [x0,y0,x1,y1]=await ink53();
+    for(const o of OBJS){const b=bbox(o);x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.w);y1=Math.max(y1,b.y+b.h);}
+    x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(w,x1);y1=Math.min(h,y1);if(!(x1-x0>w*.3&&y1-y0>h*.3)){x0=y0=0;x1=w;y1=h;}
+    const aw=W-PM53*2,ah=H-PM53*2;let sx=aw/(x1-x0),sy=ah/(y1-y0);
+    sx=Math.min(sx,sy*1.04);sy=Math.min(sy,sx*1.04);           // ยืดต่างแกนได้ไม่เกิน 4% ตาไม่เห็น
+    const tx=(W-(x1-x0)*sx)/2-x0*sx,ty=H-PM53-(h-y0)*sy;
+    for(const p of pgs){p.scaleContent(sx,sy);p.setSize(W,H);p.translateContent(tx,ty);}
+    doc.setKeywords(["HRMPLAN53",r2(w),r2(h),sx,sy,tx,ty].map(String));
+  }else{for(const p of pgs){const land=p.getWidth()>=p.getHeight();fitPage52(p,land?W:H,land?H:W,PFIT);}doc.setKeywords([]);}
+  try{const v=doc.catalog.getOrCreateViewerPreferences();v.setPrintScaling(PDFLib.PrintScaling.None);v.setPickTrayByPDFSize(true);}catch(e){}
   return doc.save();}
-async function unfit52(buf){                      // เปิดไฟล์ที่โปรแกรมย่อเป็น A4 กลับมาแก้: คืนขนาดเดิมก่อนอ่านตำแหน่ง
-  try{ensureLibs();const doc=await PDFLib.PDFDocument.load(buf.slice(0)),m=/HRMPLAN52 ([\d.]+)x([\d.]+)/.exec(doc.getKeywords()||"");
-    if(!m)return buf;const w=+m[1],h=+m[2];
-    for(const pg of doc.getPages()){const W=pg.getWidth(),H=pg.getHeight(),z=Math.min(W/w,H/h)*PFIT;
-      pg.translateContent(-(W-w*z)/2,-(H-h*z)/2);pg.scaleContent(1/z,1/z);pg.setSize(w,h);}
+async function unfit52(buf){                      // เปิดไฟล์ที่โปรแกรมจัดเต็มแผ่นกลับมาแก้: คืนขนาดเดิมก่อนอ่านตำแหน่ง
+  try{ensureLibs();const doc=await PDFLib.PDFDocument.load(buf.slice(0)),k=doc.getKeywords()||"",n=/HRMPLAN53 (.+)/.exec(k),m=/HRMPLAN52 ([\d.]+)x([\d.]+)/.exec(k);
+    if(!n&&!m)return buf;
+    if(n){const [w,h,sx,sy,tx,ty]=n[1].split(" ").map(Number);if(![w,h,sx,sy,tx,ty].every(isFinite)||!sx||!sy)return buf;
+      for(const p of doc.getPages()){p.translateContent(-tx,-ty);p.scaleContent(1/sx,1/sy);p.setSize(w,h);}
+    }else{const w=+m[1],h=+m[2];for(const pg of doc.getPages()){const W=pg.getWidth(),H=pg.getHeight(),z=Math.min(W/w,H/h)*PFIT;
+      pg.translateContent(-(W-w*z)/2,-(H-h*z)/2);pg.scaleContent(1/z,1/z);pg.setSize(w,h);}}
     doc.setKeywords([]);const u=await doc.save();return u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength);
   }catch(e){return buf;}}
+/* แผนเป็นเส้นและตัวอักษรจริงตอนพิมพ์: อัดคำสั่งวาดของ pdf.js เป็น SVG เจอคำสั่งที่ไม่รู้จักจะ throw ให้หน้านั้นกลับไปใช้รูป 400 dpi */
+class Rec53{
+  constructor(w,h){this.w=w;this.h=h;this.out=[];this.defs=[];this.gl=new Map();this.n=0;this.st=[];this.p=[];this.cp=[0,0];
+    this.s={m:[1,0,0,1,0,0],fillStyle:"#000",strokeStyle:"#000",globalAlpha:1,lineWidth:1,lineCap:"butt",lineJoin:"miter",miterLimit:10,dash:[],lineDashOffset:0,globalCompositeOperation:"source-over",clip:"",font:"10px sans-serif",filter:"none"};
+    this.canvas={width:w,height:h,rec:this};}
+  save(){this.st.push({...this.s});} restore(){if(this.st.length)this.s=this.st.pop();}
+  transform(a,b,c,d,e,f){const m=this.s.m;this.s.m=[m[0]*a+m[2]*b,m[1]*a+m[3]*b,m[0]*c+m[2]*d,m[1]*c+m[3]*d,m[0]*e+m[2]*f+m[4],m[1]*e+m[3]*f+m[5]];}
+  translate(x,y){this.transform(1,0,0,1,x,y);} scale(x,y){this.transform(x,0,0,y,0,0);} rotate(t){const c=Math.cos(t),s=Math.sin(t);this.transform(c,s,-s,c,0,0);}
+  setTransform(a,b,c,d,e,f){this.s.m=typeof a==="object"?[a.a,a.b,a.c,a.d,a.e,a.f]:[a,b,c,d,e,f];} resetTransform(){this.s.m=[1,0,0,1,0,0];}
+  getTransform(){return new DOMMatrix(this.s.m);} setLineDash(d){this.s.dash=[...d];} getLineDash(){return [...this.s.dash];}
+  beginPath(){this.p=[];} _a(c,...v){this.p.push([c,v,this.s.m]);this.cp=v.slice(-2);}
+  moveTo(x,y){this._a("M",x,y);} lineTo(x,y){this._a("L",x,y);} quadraticCurveTo(...v){this._a("Q",...v);} bezierCurveTo(...v){this._a("C",...v);}
+  closePath(){this.p.push(["Z",[],this.s.m]);} rect(x,y,w,h){this.moveTo(x,y);this.lineTo(x+w,y);this.lineTo(x+w,y+h);this.lineTo(x,y+h);this.closePath();}
+  _d(){const r=v=>Math.round(v*100)/100;return this.p.map(([c,v,m])=>{let o=c;for(let i=0;i<v.length;i+=2)o+=(i?" ":"")+r(m[0]*v[i]+m[2]*v[i+1]+m[4])+" "+r(m[1]*v[i]+m[3]*v[i+1]+m[5]);return o;}).join("");}
+  _c(v){if(typeof v!=="string")throw new Error("rec: ลาย");return v;}
+  _fx(){const s=this.s,g=s.globalCompositeOperation;if(s.filter&&s.filter!=="none")throw new Error("rec: filter");
+    if(g!=="source-over"&&g!=="multiply")throw new Error("rec: "+g);
+    return (s.globalAlpha<1?` opacity="${s.globalAlpha}"`:"")+(g==="multiply"?' style="mix-blend-mode:multiply"':"");}
+  _e(x){const f=this._fx();if(this.s.clip||f)x=`<g${this.s.clip?` clip-path="url(#${this.s.clip})"`:""}${f}>${x}</g>`;this.out.push(x);}
+  fill(rule){if(!this.p.length)return;const col=this._c(this.s.fillStyle),fr=rule==="evenodd"?' fill-rule="evenodd"':"",m=this.p[0][2];
+    if(this.p.length>6&&!fr&&this.p.every(q=>q[2]===m||q[2].every((v,i)=>v===m[i]))){          // ตัวอักษร: เก็บทรงครั้งเดียวแล้วอ้างซ้ำ
+      const d=this.p.map(([c,v])=>c+v.map(x=>Math.round(x*1e4)/1e4).join(" ")).join("");let id=this.gl.get(d);
+      if(!id){id="g"+this.gl.size;this.gl.set(d,id);this.defs.push(`<path id="${id}" d="${d}"/>`);}
+      this._e(`<use href="#${id}" transform="matrix(${m.map(v=>+v.toFixed(6)).join(" ")})" fill="${col}"/>`);
+    }else this._e(`<path d="${this._d()}" fill="${col}"${fr}/>`);}
+  stroke(){if(!this.p.length)return;const s=this.s,z=Math.sqrt(Math.abs(s.m[0]*s.m[3]-s.m[1]*s.m[2])),r=v=>Math.round(v*z*100)/100;
+    this._e(`<path d="${this._d()}" fill="none" stroke="${this._c(s.strokeStyle)}" stroke-width="${r(s.lineWidth)}" stroke-linecap="${s.lineCap}" stroke-linejoin="${s.lineJoin}" stroke-miterlimit="${s.miterLimit}"${s.dash.length?` stroke-dasharray="${s.dash.map(r).join(" ")}" stroke-dashoffset="${r(s.lineDashOffset)}"`:""}/>`);}
+  clip(rule){const id="c"+this.n+++Math.random().toString(36).slice(2,7);
+    this.defs.push(`<clipPath id="${id}"${this.s.clip?` clip-path="url(#${this.s.clip})"`:""}><path d="${this._d()||"M0 0"}"${rule==="evenodd"?' clip-rule="evenodd"':""}/></clipPath>`);this.s.clip=id;}
+  fillRect(x,y,w,h){const p=this.p;this.p=[];this.rect(x,y,w,h);this.fill();this.p=p;}
+  clearRect(){if(this.out.length)throw new Error("rec: clearRect");}
+  drawImage(im,...a){const m=this.s.m,k=()=>`matrix(${m.join(" ")})`;
+    if(im.rec){const [x,y]=a,R=im.rec,o=this.gl.size;if(a.length!==2)throw new Error("rec: nested");
+      const pre="n"+this.n+++"_",f=t=>t.replace(/id="/g,'id="'+pre).replace(/href="#/g,'href="#'+pre).replace(/url\(#/g,"url(#"+pre);
+      this.defs.push(f(R.defs.join("")));this._e(`<g transform="${k()} translate(${x} ${y})">${f(R.out.join(""))}</g>`);return;}
+    let sx=0,sy=0,sw=im.width,sh=im.height,x,y,w=sw,h=sh;if(a.length===2)[x,y]=a;else if(a.length===4)[x,y,w,h]=a;else [sx,sy,sw,sh,x,y,w,h]=a;
+    const c=document.createElement("canvas");c.width=Math.max(1,Math.round(sw));c.height=Math.max(1,Math.round(sh));c.getContext("2d").drawImage(im,sx,sy,sw,sh,0,0,c.width,c.height);
+    this._e(`<image href="${c.toDataURL("image/png")}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" transform="${k()}"/>`);c.width=c.height=0;}
+  svg(W,H){return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}pt" height="${H}pt" viewBox="0 0 ${this.w} ${this.h}"><defs>${this.defs.join("")}</defs><g style="isolation:isolate">${this.out.join("")}</g></svg>`;}
+}
+for(const k of ["fillStyle","strokeStyle","globalAlpha","lineWidth","lineCap","lineJoin","miterLimit","lineDashOffset","globalCompositeOperation","font","filter"])
+  Object.defineProperty(Rec53.prototype,k,{get(){return this.s[k];},set(v){this.s[k]=v;}});
+async function planVector(bytes,prog){            // คืน [Blob SVG | null] ต่อหน้า
+  let big=[0,0];const cf={create(w,h){if(w>=big[0]-2&&h>=big[1]-2){const r=new Rec53(w,h);return{canvas:r.canvas,context:r};}
+      const c=document.createElement("canvas");c.width=w;c.height=h;return{canvas:c,context:c.getContext("2d")};},
+    reset(o,w,h){if(o.canvas.rec)throw new Error("rec: reset");o.canvas.width=w;o.canvas.height=h;},destroy(o){if(!o.canvas.rec)o.canvas.width=o.canvas.height=0;o.canvas=o.context=null;}};
+  const doc=await pdfjsLib.getDocument({data:bytes.slice(0),disableFontFace:true,canvasFactory:cf}).promise,out=[];
+  for(let i=1;i<=doc.numPages;i++){prog(i,doc.numPages);
+    try{const pg=await doc.getPage(i),v1=pg.getViewport({scale:1}),vp=pg.getViewport({scale:5});big=[vp.width,vp.height];const r=new Rec53(vp.width,vp.height);
+      await pg.render({canvasContext:r,viewport:vp}).promise;out.push(new Blob([r.svg(v1.width,v1.height)],{type:"image/svg+xml"}));pg.cleanup();
+    }catch(e){console.warn("หน้า "+i+" ใช้รูปแทน:",e&&e.message);out.push(null);}}
+  doc.destroy();return out;}
 async function buildPDF(){
   {const n=fitSafe();if(n){render();toast("ขยับ "+n+" จุดที่ชิดขอบกระดาษเข้ามาในเขตพิมพ์แล้ว");}}SNAPPDF=planSnap();
   ensureLibs();
@@ -7675,7 +7752,7 @@ function showReadCheck(){
       var extra=uid();L.push(extra);d.order=L.join(",");d.date=p.date;d.pf="";
       refresh(old);later();say("ดึงรายการจากแผนแล้ว · ตรวจให้ถูกก่อนให้ PF ยืนยัน");
       parent.postMessage({cover:"filled",n:p.rows.length},"*");});}
-    var st=document.createElement("style");st.textContent=".paper.hrmPlan{padding:0!important;display:grid!important;place-items:center;background:#fff!important}.paper.hrmPlan::before,.paper.hrmPlan::after{display:none!important}.paper.hrmPlan img{width:100%;height:100%;object-fit:contain;display:block}";
+    var st=document.createElement("style");st.textContent=".paper.hrmPlan{padding:0!important;display:grid!important;place-items:center;background:#fff!important}.paper.hrmPlan::before,.paper.hrmPlan::after{display:none!important}.paper.hrmPlan img{width:100%;height:100%;object-fit:contain;display:block}@media print{html,body,#proof,#pages{background:#fff!important}}";
     document.head.appendChild(st);
     /* แยกเตาในตารางแผนการรีด: แถบสี + ป้ายเตา + เส้นคั่นกลุ่ม (สีอิงธีมปก) */
     var fz=document.createElement("style");fz.id="fzCss";fz.textContent=[
@@ -7921,9 +7998,11 @@ function showReadCheck(){
     toast("เปิดไฟล์แผนก่อน","warn");return false;}
   async function planImages(paper,prog){
     const bytes=await planPDF(paper);
+    const vec=await planVector(bytes,prog).catch(()=>[]);if(vec.length&&vec.every(Boolean))return vec;
     const doc=await pdfjsLib.getDocument({data:bytes}).promise;const out=[];
     const target=paper==="A3"?5620:4677;
     for(let i=1;i<=doc.numPages;i++){
+      if(vec[i-1]){out.push(vec[i-1]);continue;}
       prog(i,doc.numPages);
       const pg=await doc.getPage(i);const v1=pg.getViewport({scale:1});const vp=pg.getViewport({scale:target/Math.max(v1.width,v1.height)});
       const c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
