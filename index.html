@@ -9124,7 +9124,6 @@ ${Q}.smp56 .row56>span{font:700 14px/1.5 'NSTL';color:#111;margin-right:auto}
 ${Q}.smp56 .n56{display:flex;gap:6px}
 ${Q}.smp56 .n56 button{width:48px!important;height:44px!important;border:0!important;border-radius:12px!important;background:#F1F2EF!important;color:#111!important;font:700 16px/1 'NSTL'!important;cursor:pointer;box-shadow:none!important;padding:0!important}
 ${Q}.smp56 .n56 button[aria-checked="true"]{background:#111!important;color:#fff!important}
-${Q}.smp56 .tol56{width:76px!important;height:44px!important;text-align:center;border:1.5px solid #C9CCC4!important;border-radius:12px!important;background:#fff!important;color:#111!important;font:700 16px/1 'NSTL'!important;box-sizing:border-box}
 ${Q}.smp56 .ls56{border-radius:14px;background:#F6F7F4;overflow:auto;min-height:96px;max-height:34vh;padding:4px}
 ${Q}.smp56 .ls56 label{display:grid;grid-template-columns:24px 68px 1fr auto;align-items:center;gap:10px;min-height:44px;padding:5px 10px;border-radius:10px;cursor:pointer;font:500 13.5px/1.45 'NSTL'!important;color:#111}
 ${Q}.smp56 .ls56 label:hover{background:#ECEEE8}
@@ -9140,23 +9139,23 @@ ${Q}.smp56 .nil56{padding:22px 14px;text-align:center;font:500 14px/1.6 'NSTL';c
   /* ---- กฎ ---- */
   const up=v=>String(v||"").toUpperCase();
   const isG=r=>/TULC|GEST/.test(up(r.variety)+" "+up(r.usage));
-  const kind=r=>isG(r)?"GEST":/\bBODY\b/.test(up(r.variety))||(/^BODY/.test(up(r.usage))&&/END/.test(up(r.variety)))?"BODY":/\bEND\b/.test(up(r.variety))?"END":/^BODY/.test(up(r.usage))?"BODY":"";
+  /* นับแยก 3 กลุ่ม ไม่สนเตา: END = 5182 กับ 50xx ที่ Variety เป็น END (5052 ที่เป็น General ไม่นับ) · 3104 = Body, Bare END 3104, Dummy, GEST · 1XXXX */
+  const kind=r=>{const a=up(r.alloy),v=up(r.variety),u=up(r.usage);if(isLinerRow(r)||/CLAD/.test(u))return"";
+    if(isG(r))return"GEST";if(/^3104/.test(a)||/\bBODY\b/.test(v)||/^BODY/.test(u))return"3104";
+    if(/^1/.test(a))return"1XXXX";if(/GENERAL/.test(v))return"";return/^5182/.test(a)||/\bEND\b/.test(v)?"END":"";};
+  const GN={"END":"End","3104":"3104","1XXXX":"1XXXX"},GSTEP=4;     // GEST ตรวจแท่งที่ 1, 5, 9 …
   const allRows=()=>BLOCKS.flatMap((b,i)=>b.list.map(r=>({r,page:i+1}))).filter(x=>!x.r.cancel);
-  window.samplePlan=function(every,tol){
-    const R=allRows(),out=[],force=new Map();
-    R.forEach((x,i)=>{x.k=kind(x.r);if(x.k!=="GEST"||(i&&R[i-1].k==="GEST"))return;     // แท่งแรกของชุด GEST
-      const p=R[i-1],pw=p&&p.r.hrW,gw=x.r.hrW;
-      if(p&&p.k&&pw&&gw&&pw>=gw-tol)force.set(i-1,`Lot ก่อน GEST กว้าง ${pw} ${pw>gw?"มากกว่า":pw===gw?"เท่ากับ":"ใกล้เคียง"} GEST ${gw}`);
-      else force.set(i,p&&p.k&&pw&&gw?`GEST แท่งแรก เพราะ Lot ก่อนหน้าแคบกว่า (${pw} กับ ${gw})`:"GEST แท่งแรก เพราะ Lot ก่อนหน้าไม่ใช่งาน End หรือ Body");});
-    let since=0,first=true;
-    R.forEach((x,i)=>{if(!x.k)return;const f=force.get(i);
-      if(first||f||since>=every){const why=f||(first?"แท่งแรกของวัน":`ครบ ${every} แท่ง`);
-        out.push({...x,why:first&&f?"แท่งแรกของวัน · "+f:why,stop:x.k==="GEST"||!!f});since=0;first=false;}
-      since++;});
+  window.samplePlan=function(every){
+    const out=[],C={},R=allRows();let g=0;
+    for(const x of R){x.k=kind(x.r);if(!x.k)continue;const grp=x.k==="GEST"?"3104":x.k,c=C[grp]||(C[grp]={n:0});let why="";
+      if(x.k==="GEST"){g++;if((g-1)%GSTEP===0)why="GEST แท่งที่ "+g;}
+      else{if(grp==="3104")g=0;if(!c.n)why=GN[grp]+" แท่งแรกของวัน";else if(c.n>=every)why=`${GN[grp]} ครบ ${every} แท่ง`;}
+      if(why){out.push({...x,why,stop:x.k==="GEST"});c.n=0;}
+      c.n++;}                                       // แท่งที่เป็น SAMPLE นับเป็น 1 เสมอ
     return{list:out,gest:R.some(x=>x.k==="GEST")};};
   window.firstBar=function(){                       // แท่งแรกของวันที่เข้า FM (Liner ไม่เข้า FM)
     const R=allRows(),x=R.find(a=>a.r.hfmT!=null&&!isLinerRow(a.r)),b=R.find(a=>/^3104/.test(up(a.r.alloy)));const o={x,b,k:x?kind(x.r):""};
-    if(x&&/^(5182|50\d\d)/.test(up(x.r.alloy))&&o.k==="END"){o.end=true;const t=+x.r.hfmT;if(t<=2.2)o.to=2.4;else if(t<2.3)o.ask=true;}
+    if(x&&/^(5182|50)/.test(up(x.r.alloy))&&o.k==="END"){o.end=true;const t=+x.r.hfmT;if(t<=2.2)o.to=2.4;else if(t<2.3)o.ask=true;}
     if(b)o.twi=TWI.filter(t=>{const s=ALLTXT(t).replace(/\s+/g," ");return /3104/.test(s)&&/แท่งแรก/.test(s)&&!/5182/.test(s);}).map(t=>t.twi).filter((v,i,a)=>a.indexOf(v)===i);
     return o;};
 
@@ -9170,17 +9169,20 @@ ${Q}.smp56 .nil56{padding:22px 14px;text-align:center;font:500 14px/1.6 'NSTL';c
       if(!best||a<best.a)best={x,y,a};if(!a)return best;}
     return best;}
   function stamp(i,page,top,spotsOf,sizes){let best=null;
-    for(const sz of sizes){const o={id:uid(),page,type:"stamp",x:0,y:0,...JSON.parse(JSON.stringify(STAMPS[i]||DEF_STAMPS[i])),smp56:true};o.size=sz;o.font=docFontFor(o.text);loadFont(o.font);fitStamp(o);
+    for(const sz of sizes){const o={id:uid(),page,type:"stamp",x:0,y:0,...JSON.parse(JSON.stringify(STAMPS[i]||DEF_STAMPS[i])),smp56:true};o.size=sz;o.font=docFontFor(o.text);loadFont(o.font);fitStamp(o);if(isS(o)&&o.w>77&&sz>14)continue;
       const p=free(page,o.w,o.h,spotsOf(o));o.x=p.x;o.y=p.y;if(!best||p.a<best.a)best={o,a:p.a};if(!p.a)break;}
     OBJS.push(best.o);return best.a>0;}
+  /* SAMPLE ตัวใหญ่ขึ้น: ขอบในแคบลง ตัวหนังสือโตเต็มช่องว่างท้ายหัวแถว */
+  const isS=o=>o&&o.smp56&&/^SAMPLE$/i.test((o.text||"").trim());
+  {const f0=fitStamp;fitStamp=function(o){if(!isS(o))return f0(o);o.w=measure(o)+o.size*.5;o.h=o.size*1.6;};}
+  function bigS(){const c=STAMPS[0];if(c&&/^SAMPLE$/i.test(c.text||"")&&c.size===14)c.size=20;}   // วางเองก็ใหญ่ขึ้นด้วย
   const topOf=x=>PGSIZE[x.page-1][1]-x.r.y;         // y ของบรรทัด Seq นับจากบน
   function clearAuto(){OBJS=OBJS.filter(o=>!o.smp56);}
   function place(sel,fb){push();clearAuto();let n=0,skip=0,tight=0;
     for(const x of sel){const T=topOf(x);
       const has=OBJS.some(o=>o.page===x.page&&o.type==="stamp"&&/^SAMPLE$/i.test((o.text||"").trim())&&rowAtY(o.page,o.y+o.h/2)===x.r);
-      if(has)skip++;else{const base=(STAMPS[0]||DEF_STAMPS[0]).size;
-        if(stamp(0,x.page,T,o=>{const s=[];for(const y of [T-18,T-8,T+2])for(const r of [1160,1150,1142])s.push([r-o.w,y]);
-          for(const r of [1155,1100,1050,1000])s.push([r-o.w,T+47]);for(const l of [800,740,680])s.push([l,T+47]);return s;},[base,base-2,base-4]))tight++;n++;}
+      if(has)skip++;else{        if(stamp(0,x.page,T,o=>{const s=[];for(const y of [T-18,T-8,T+2])for(const r of [1162,1158,1150])s.push([r-o.w,y]);
+          for(const r of [1155,1100,1050,1000])s.push([r-o.w,T+47]);for(const l of [800,740,680])s.push([l,T+47]);return s;},[24,23,22,21,20,19,18,17,16,15,14]))tight++;n++;}
       if(x.stop&&!OBJS.some(o=>o.page===x.page&&o.type==="stamp"&&/^RM STOP/i.test(o.text||"")&&rowAtY(o.page,o.y+o.h/2)===x.r)){const base=(STAMPS[1]||DEF_STAMPS[1]).size;
         if(stamp(1,x.page,T,o=>{const s=[];for(const y of [T+70-o.h,T+52,T+48])for(const l of [622,886-o.w,896,1155-o.w])s.push([l,y]);for(const l of [212,300])s.push([l,T+70-o.h]);return s;},[base,base-1,base-2,base-3]))tight++;}}
     if(fb&&fb.to){const T=topOf(fb.x),o={id:uid(),page:fb.x.page,type:"text",x:0,y:0,text:`เปลี่ยนความหนา FM ${fb.x.r.hfmT} → ${fb.to} mm`,font:"NSTL",size:12,bold:true,italic:false,underline:false,color:HFM_C,thkNote:1,smp56:true};
@@ -9190,36 +9192,34 @@ ${Q}.smp56 .nil56{padding:22px 14px;text-align:center;font:500 14px/1.6 'NSTL';c
   const goRow=x=>{PAGE=x.page;showPage();};
 
   /* ---- หน้าต่างอัตโนมัติ ---- */
-  let EV=8,TOL=20;try{const v=JSON.parse(localStorage.getItem("hrm.sample")||"{}");if(v.e>=7&&v.e<=10)EV=v.e;if(v.t>=0&&v.t<=300)TOL=v.t;}catch(e){}
-  function dialog(){if(!PDFDOC||!BLOCKS.some(b=>b.list.length))return toast("เปิดไฟล์แผนก่อน","warn");
+  let EV=8;try{const v=JSON.parse(localStorage.getItem("hrm.sample")||"{}");if(v.e>=7&&v.e<=10)EV=v.e;}catch(e){}
+  function dialog(){bigS();if(!PDFDOC||!BLOCKS.some(b=>b.list.length))return toast("เปิดไฟล์แผนก่อน","warn");
     const m=document.createElement("div");m.className="modal on ask47 smp56";const fb=firstBar(),pad=x=>x.r.seq;let P,off=new Set();
     const mk1=`<b>ความหนา FM แท่งแรกของวัน</b>`;let F="";
     if(fb.x){const t=`Seq ${pad(fb.x)} · ${esc(fb.x.r.alloy)} · FM ${fb.x.r.hfmT} mm`;
       if(fb.to)F+=`<label><input type="checkbox" id="th56" checked><span>${t} ต้องเปลี่ยนเป็น ${fb.to} mm เขียนลงแผนให้</span></label>`;
       else if(fb.ask)F+=`<span class="wr">${t} อยู่ระหว่าง 2.2 ถึง 2.3 เงื่อนไขไม่ได้ระบุไว้ ตรวจกับหัวหน้างานก่อน</span>`;
-      else F+=`<span>${t} ${fb.k||/^3104/.test(up(fb.x.r.alloy))?"ไม่ต้องเปลี่ยนความหนา":"ไม่ใช่งาน End, Body หรือ GEST เงื่อนไขนี้ไม่ครอบคลุม"}</span>`;}
+      else F+=`<span>${t} ${["END","3104","GEST"].includes(fb.k)?"ไม่ต้องเปลี่ยนความหนา":"ไม่ใช่งาน End, Body หรือ GEST เงื่อนไขนี้ไม่ครอบคลุม"}</span>`;}
     if(fb.b){const w=(fb.twi||[]),on=w.filter(c=>OBJS.some(o=>o.page===fb.b.page&&(o.text||"").includes(c)&&rowAtY(o.page,o.y)===fb.b.r));
       F+=!w.length?`<span class="wr">3104xx แท่งแรกของวันคือ Seq ${pad(fb.b)} หน้า ${fb.b.page} อย่าลืมใส่ TWI ${TWI.length?"(ไม่เจอ TWI เรื่องนี้ในไฟล์ Excel)":"(นำเข้า Excel ก่อน โปรแกรมจะบอกเลขให้)"}</span>`
         :on.length===w.length?`<span>3104xx แท่งแรก Seq ${pad(fb.b)} ใส่ TWI ${on.map(esc).join(", ")} แล้ว</span>`
         :`<span class="wr">3104xx แท่งแรกคือ Seq ${pad(fb.b)} หน้า ${fb.b.page} ยังไม่ได้ใส่ TWI ${w.filter(c=>!on.includes(c)).map(esc).join(", ")}</span>`;}
-    const gest=samplePlan(EV,TOL).gest;
+    const gest=samplePlan(EV).gest;
     m.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="วาง SAMPLE อัตโนมัติ"><h2>วาง SAMPLE อัตโนมัติ</h2>
       <div class="row56"><span id="lb56">ตรวจ 1 ครั้งทุกกี่แท่ง</span><div class="n56" role="radiogroup" aria-labelledby="lb56">${[7,8,9,10].map(n=>`<button type="button" role="radio" data-n="${n}">${n}</button>`).join("")}</div></div>
-      ${gest?`<div class="row56"><span>Lot ก่อน GEST แคบกว่าได้ไม่เกิน (mm)</span><input class="tol56" inputmode="numeric" maxlength="3" value="${TOL}" aria-label="ความกว้างที่ถือว่าใกล้เคียง หน่วยมิลลิเมตร"></div>`:""}
       <div class="ls56"></div>
       ${gest?`<div class="fst56"><span class="wr">วันนี้มีงาน GEST ตรวจกับเอกสาร Special ของ Eng ก่อนใช้จริง</span></div>`:""}
       ${F?`<div class="fst56">${mk1}${F}</div>`:""}
       <div class="ft47"><button type="button" class="no">ยกเลิก</button><button type="button" class="go">วาง</button></div></div>`;
     document.body.appendChild(m);const ls=m.querySelector(".ls56"),go=m.querySelector(".go");
     const cnt=()=>{const n=P.list.filter(x=>!off.has(x.r)).length,t=m.querySelector("#th56"),k=t&&t.checked;go.disabled=!n&&!k;go.textContent=n?`วาง SAMPLE ${n} จุด`:k?"เขียนความหนา":"ยังไม่ได้เลือก";};
-    const draw=()=>{P=samplePlan(EV,TOL);m.querySelectorAll("[data-n]").forEach(b=>b.setAttribute("aria-checked",+b.dataset.n===EV));
-      ls.innerHTML=P.list.length?P.list.map((x,i)=>`<label><input type="checkbox" data-i="${i}" ${off.has(x.r)?"":"checked"}><b>Seq ${x.r.seq}</b><span>${esc(x.r.alloy)} · ${esc(x.r.variety)} · หน้า ${x.page}<small>${esc(x.why)}</small></span>${x.stop?"<i>RM STOP</i>":""}</label>`).join(""):`<div class="nil56">แผนนี้ไม่มีงาน End, Body หรือ GEST</div>`;cnt();};
+    const draw=()=>{P=samplePlan(EV);m.querySelectorAll("[data-n]").forEach(b=>b.setAttribute("aria-checked",+b.dataset.n===EV));
+      ls.innerHTML=P.list.length?P.list.map((x,i)=>`<label><input type="checkbox" data-i="${i}" ${off.has(x.r)?"":"checked"}><b>Seq ${x.r.seq}</b><span>${esc(x.r.alloy)} · ${esc(x.r.variety)} · หน้า ${x.page}<small>${esc(x.why)}</small></span>${x.stop?"<i>RM STOP</i>":""}</label>`).join(""):`<div class="nil56">แผนนี้ไม่มีงาน End, 3104, GEST หรือ 1XXXX</div>`;cnt();};
     const end=()=>{document.removeEventListener("keydown",key,true);bye48(m);};
     const key=e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();end();}};document.addEventListener("keydown",key,true);
     m.addEventListener("click",e=>{const b=e.target.closest("[data-n]");if(b){EV=+b.dataset.n;draw();}else if(e.target===m||e.target.closest(".no"))end();});
     m.addEventListener("change",e=>{const i=e.target.dataset.i;if(i!=null){const r=P.list[+i].r;e.target.checked?off.delete(r):off.add(r);}cnt();});
-    const tl=m.querySelector(".tol56");if(tl)tl.oninput=()=>{tl.value=tl.value.replace(/\D/g,"");TOL=+tl.value||0;draw();};
-    go.onclick=()=>{try{localStorage.setItem("hrm.sample",JSON.stringify({e:EV,t:TOL}));}catch(e){}
+    go.onclick=()=>{try{localStorage.setItem("hrm.sample",JSON.stringify({e:EV}));}catch(e){}
       const sel=P.list.filter(x=>!off.has(x.r)),t=m.querySelector("#th56"),k=!!(t&&t.checked);end();const r=place(sel,k?fb:null);
       if(sel.length)goRow(sel[0]);else goRow(fb.x);
       toast([r.n?`วาง SAMPLE ${r.n} จุด`:"",r.skip?`ข้าม ${r.skip} แท่งที่วางเองไว้แล้ว`:"",k?"เขียนความหนา FM แล้ว":"",r.tight?`มี ${r.tight} จุดที่ที่แคบ ลากปรับเองอีกที`:""].filter(Boolean).join(" · "),r.tight?"warn":undefined);};
@@ -9231,7 +9231,7 @@ ${Q}.smp56 .nil56{padding:22px 14px;text-align:center;font:500 14px/1.6 'NSTL';c
   document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest('#g45quick [data-q="0"]');
     if(!b){if(!(e.target.closest&&e.target.closest("#pop56")))shut();return;}
     if(pass||(TOOL==="stamp"&&STAMPIDX===0)||!PDFDOC)return;
-    e.preventDefault();e.stopImmediatePropagation();if($("#pop56"))return shut();
+    e.preventDefault();e.stopImmediatePropagation();bigS();if($("#pop56"))return shut();
     const p=document.createElement("div");p.id="pop56";p.setAttribute("role","menu");
     p.innerHTML=`<button type="button" role="menuitem" data-a="m"><b>วางเอง</b><small>คลิกบนแผนตรงที่ต้องการ</small></button><button type="button" role="menuitem" data-a="a"><b>วางอัตโนมัติ</b><small>ทุก ${EV} แท่ง มีรายการให้ตรวจก่อนวาง</small></button>`;
     document.body.appendChild(p);const r=b.getBoundingClientRect();p.style.top=r.bottom+8+"px";p.style.left=Math.max(8,Math.min(r.left,innerWidth-p.offsetWidth-8))+"px";b.setAttribute("aria-haspopup","menu");b.setAttribute("aria-expanded","true");
