@@ -7916,8 +7916,9 @@ function showReadCheck(){
   // ---- รายการรีดจากไฟล์แผน: แยกตามเตา แล้วรวมประเภทงานในเตา
   function workType(r){const v=String(r.variety||"").toUpperCase(),u=String(r.usage||"").toUpperCase(),a=v+" "+u;
     if(typeof isLinerish==="function"&&isLinerish(r))return "LINER";
-    if(/LINER/.test(a))return "LINER";if(/CLAD/.test(a))return "CLAD";if(/GEST/.test(a))return "GEST";
-    if(/BRW\s*85/.test(a))return "BRW85";if(/TULC/.test(a))return "TULC";if(/AIR\s*FIN|\bFIN\b/.test(a))return "AIR FIN";
+    if(/LINER/.test(a))return "LINER";if(/CLAD/.test(a))return "CLAD";if(/GEST|TULC/.test(a))return "GEST";
+    if(/BRW\s*85/.test(a))return "BRW85";if(/AIR\s*FIN|\bFIN\b/.test(a))return "AIR FIN";
+    if(/^3104/i.test(r.alloy||"")&&/\bEND\b/.test(v))return "BARE END";if(/^GENERAL/.test(v))return "GENERAL";   // รอบ 57
     if(/^END|\bEND\b/.test(u)||/\bEND\b/.test(v))return "END";if(/^BODY|\bBODY\b/.test(u)||/\bBODY\b/.test(v))return "BODY";return "GENERAL";}
   function pageFurnace(pi){const t=(PAGELINES[pi]||[]).map(l=>l.parts.map(q=>q.s).join(" ")).join("\n");
     const m=/Furnace\s*No\s*[:：]?\s*([123])\s*PF/i.exec(t);return m?m[1]+"PF":"";}
@@ -8585,8 +8586,8 @@ ${Q}#left .fileCard .badge{width:38px!important;height:38px!important;flex:none!
       else if(TOOL==="shape"){n=S.shape==="circle"?"วงกลม":"กรอบ";t="กดค้างแล้วลากคลุมส่วนที่ต้องการ";}
       else if(TIP[TOOL])[n,t]=TIP[TOOL];
       else{x=false;if(SELS.length){n="เลือกอยู่ "+SELS.length+" ชิ้น";t="ลากเพื่อย้าย · กด Delete เพื่อลบ · Ctrl+D ทำซ้ำ";}}}
-    const kvt=PDFDOC?[...document.querySelectorAll("#r43Kv span")].map((e,i)=>{const v=(e.querySelector("b")||{}).textContent||"";return i===0?"รีด "+v:i===1?"เตา "+v:v+" แท่ง";}).join(" · "):"";const k=[kvt,n,t,x,s,TOOL,STAMPIDX].join("|");if(k===last)return;last=k;
-    $("#g45n").textContent=n;$("#g45k").textContent=kvt;$("#g45t").textContent=t;$("#g45t").title=t;$("#g45s").textContent=s;$("#g45x").hidden=!x;
+    const kvt=PDFDOC?[...document.querySelectorAll("#r43Kv span")].map((e,i)=>{const v=(e.querySelector("b")||{}).textContent||"";return i===0?"รีด "+v:i===1?"เตา "+v:v+" แท่ง";}).join(" · "):"";if(window.cnt57)setTimeout(cnt57,0);const k=[kvt,n,t,x,s,TOOL,STAMPIDX].join("|");if(k===last)return;last=k;
+    $("#g45n").textContent=n;$("#g45k").textContent=kvt.split(" · ")[0];$("#g45t").textContent=t;$("#g45t").title=t;$("#g45s").textContent=s;$("#g45x").hidden=!x;
     g3.querySelectorAll("[data-q]").forEach(b=>b.setAttribute("aria-pressed",TOOL==="stamp"&&+b.dataset.q===STAMPIDX));}
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!document.querySelector(".modal.on")&&TOOL!=="select"){STAMPIDX=-1;setTool("select");}});
   const sw=()=>document.querySelectorAll("#g45style .dSw").forEach(b=>{const o=selObj();b.classList.toggle("on",String((o||S).color||"").toLowerCase()===b.dataset.c.toLowerCase());});
@@ -9239,6 +9240,41 @@ ${Q}.smp56 .nil56{padding:22px 14px;text-align:center;font:500 14px/1.6 'NSTL';c
     p.onkeydown=x=>{const L=[...p.children],i=L.indexOf(document.activeElement);if(x.key==="ArrowDown"||x.key==="ArrowUp"){x.preventDefault();L[(i+1)%2].focus();}else if(x.key==="Escape"){x.stopPropagation();shut();b.focus();}};
     p.firstElementChild.focus({preventScroll:true});},true);
   addEventListener("resize",shut);
+})();
+
+/* ==================== รอบ 57: สรุปจำนวนแท่งแยกเตาในแถบดำเหนือแผน + คัดลอกไปวางปก Excel ==================== */
+(function r57(){
+  const Q='html:not(#a):not(#b):not(#c):not(#d) body:not(#_):not(#__):not(#___) ';
+  const css=document.createElement("style");css.id="r57Css";css.textContent=`
+${Q}#cnt57{flex:none;display:flex;align-items:center;gap:12px;white-space:nowrap;font:600 12.5px/1 'NSTL';color:#fff}
+${Q}#cnt57[hidden]{display:none}
+${Q}#cnt57 .f57{display:inline-flex;align-items:center;gap:6px}
+${Q}#cnt57 .f57 i{font:800 11.5px/1 'NSTL';color:#111;background:var(--f57);border-radius:5px;padding:4px 6px}
+${Q}#cnt57 .f57 span{color:var(--f57)} ${Q}#cnt57 .f57 b,${Q}#cnt57 .t57 b{font:800 13px/1 'NSTL';max-width:none;margin-left:3px;color:#fff}
+${Q}#cnt57 .f57 span+span{margin-left:4px}
+@media(max-width:1559px){${Q}.guide45.busy57 #cnt57{display:none}}
+@media(max-width:1439px){${Q}.guide45:not(.busy57) #g45k{display:none!important}}`;
+  document.head.appendChild(css);
+  const COL={"1PF":"#9CC4FF","2PF":"#5FE0C2","3PF":"#FFA45C"},bar=document.querySelector(".guide45");if(!bar)return;
+  const el=document.createElement("div");el.id="cnt57";el.hidden=true;bar.insertBefore(el,document.getElementById("g45k").nextSibling);
+  let seen=null,ref=null,R=[];
+  window.planCount=()=>{const p=planForCover();return p?p.rows:[];};
+  window.cnt57=()=>{bar.classList.toggle("busy57",!document.getElementById("g45x").hidden);
+    const n=BLOCKS.reduce((a,b)=>a+(b&&b.list?b.list.length:0),0),done=PDFDOC&&n&&BLOCKS.length>=NPAGES,key=done?FILENAME+"|"+n:"";
+    if(key===seen&&BLOCKS===ref)return;seen=key;ref=BLOCKS;R=done?planCount():[];el.hidden=!R.length;if(!R.length){el.innerHTML="";return;}
+    const F=[...new Set(R.map(r=>r.furnace))],sum=R.reduce((n,r)=>n+r.qty,0);
+    el.innerHTML=F.map(f=>`<span class="f57" style="--f57:${COL[f]||"#DADCD6"}"><i>${f||"ไม่ระบุเตา"}</i>${R.filter(r=>r.furnace===f).map(r=>`<span>${r.work}<b>${r.qty}</b></span>`).join("")}</span>`).join("")+
+      `<span class="t57">รวม<b>${sum}</b> แท่ง</span><button type="button" id="cp57">คัดลอก</button>`;
+    el.title=R.map((r,i)=>`${i+1}. ${r.work} ${r.furnace} ${r.qty} แท่ง`).join("\n")+`\nรวมทั้งหมด ${sum} แท่ง`;};
+  /* ปก Excel: ประเภท A:E · เตา F:H · จำนวน I:N แถว 14-22 → เว้นแท็บให้ตรงคอลัมน์ และส่งครบ 9 แถวเพื่อล้างรายการวันก่อน */
+  window.count57Text=()=>{const L=R.map(r=>[r.work,"","","","",r.furnace,"","",r.qty].join("\t"));while(L.length<9)L.push("\t".repeat(8));return L.join("\r\n");};
+  async function copy(t){try{await navigator.clipboard.writeText(t);return true;}catch(e){}
+    const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;left:-999px;top:0";document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand("copy");}catch(e){}a.remove();return ok;}
+  el.addEventListener("click",async e=>{const b=e.target.closest("#cp57");if(!b)return;R=planCount();const ok=await copy(count57Text());
+    if(!ok)return toast("คัดลอกไม่ได้ ลองกดอีกครั้ง","warn");b.textContent="คัดลอกแล้ว";setTimeout(()=>{if(b.isConnected)b.textContent="คัดลอก";},1800);
+    toast(R.length>9?`คัดลอกแล้ว แต่มี ${R.length} รายการ ปก Excel มีแค่ 9 แถว`:"คัดลอกแล้ว ไปที่ปก Excel คลิกช่อง A14 แล้วกด Ctrl+V",R.length>9?"warn":undefined);});
+  {const am=autoMarks;autoMarks=function(){const r=am.apply(this,arguments);setTimeout(cnt57,60);return r;};}
+  cnt57();
 })();
 </script>
 </body>
